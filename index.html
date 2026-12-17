@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Crow">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<title>Crow Yardage</title>
+<style>
+:root{--bg:#0d1f17;--card:#143024;--ink:#eef3ee;--mute:#a9bcb0;--y:#f2c230;--line:#24483a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 12px);-webkit-user-select:none;user-select:none}
+.top{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+.hole{display:flex;align-items:center;gap:8px}
+.hole b{font-size:34px}
+.hole span{color:var(--mute)}
+button{font:inherit;min-height:48px;min-width:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.c{background:var(--card);border-radius:14px;padding:10px;text-align:center}
+.c small{color:var(--mute);display:block}
+.c .pl{font-size:46px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.c .raw{color:var(--mute);font-variant-numeric:tabular-nums}
+.c.mid{outline:2px solid var(--y)}
+.club{margin-top:10px;background:var(--y);color:#10231a;border-radius:14px;padding:12px;text-align:center;font-size:28px;font-weight:800}
+.why{margin-top:10px;background:var(--card);border-radius:14px;padding:10px 12px;color:var(--mute);font-size:15px}
+.why b{color:var(--ink)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.sw{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:12px;padding:6px 12px;min-height:48px}
+.sw input{width:24px;height:24px}
+.gps{color:var(--mute);font-size:13px;margin-top:8px}
+.posted .pl,.posted .club,.posted .why{display:none}
+.posted .c .raw{font-size:46px;font-weight:700;color:var(--ink);line-height:1.05}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(94vw,460px)}
+dialog table{width:100%;border-collapse:collapse}dialog td{padding:4px}dialog input{font-size:16px;width:80px;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.warn{color:var(--y)}
+</style></head><body>
+<div class="top">
+ <div class="hole"><button id="prev" aria-label="Previous hole">‹</button><div><b id="hn">–</b> <span id="hp"></span></div><button id="next" aria-label="Next hole">›</button></div>
+ <button id="setb" aria-label="Settings">⚙︎</button>
+</div>
+<div class="cols">
+ <div class="c"><small>Front</small><div class="pl" id="pf">–</div><div class="raw" id="rf">–</div></div>
+ <div class="c mid"><small>Middle</small><div class="pl" id="pm">–</div><div class="raw" id="rm">–</div></div>
+ <div class="c"><small>Back</small><div class="pl" id="pb">–</div><div class="raw" id="rb">–</div></div>
+</div>
+<div class="club" id="club">–</div>
+<div class="why" id="why">Waiting for GPS and weather…</div>
+<div class="bar">
+ <label class="sw"><input type="checkbox" id="posted"> Posted round (plain yardages only)</label>
+ <button id="auto">Auto hole: on</button>
+</div>
+<div class="gps" id="gps"></div>
+
+<dialog id="set"><h3 style="margin-top:0">Your carries</h3>
+<p class="gps">Stock-temperature carries (°F below). Saved on this phone only.</p>
+<table id="ct"></table>
+<p><label>Carries measured at °F <input id="base" type="number" value="70"></label></p>
+<p><button id="close">Done</button></p></dialog>
+
+<script>
+{
+/* ===== Course data (filled from OpenStreetMap + USGS) =====
+ Each hole: h, par, tee [lat,lon], green [[lat,lon],...] polygon, prof [[distYdsFromTee, elevFt],...] along tee->green line */
+const COURSE=[];
+const CLUBS=[["Driver",225],["3-wood",212],["5-wood",203],["7-wood",190],["5-iron",178],["6-iron",167],["7-iron",155],["8-iron",142],["9-iron",135],["PW",125],["48°",109],["54°",98],["58°",90]];
+const $=i=>document.getElementById(i);
+const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let carries=ld("cy_carries",Object.fromEntries(CLUBS)),base=ld("cy_base",70);
+let pos=null,acc=null,wx=null,cur=ld("cy_hole",1),auto=true;
+$("posted").checked=ld("cy_posted",false);
+const R=6371000,Y=1.09361,rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
+// local flat projection in yards around a reference point
+function xy(p,o){return[(p[1]-o[1])*Math.cos(rad(o[0]))*rad(1)*R*Y,(p[0]-o[0])*rad(1)*R*Y]}
+function dist(a,b){const v=xy(b,a);return Math.hypot(v[0],v[1])}
+function bear(a,b){const v=xy(b,a);return(deg(Math.atan2(v[0],v[1]))+360)%360}
+function centroid(poly){let x=0,y=0;poly.forEach(p=>{x+=p[0];y+=p[1]});return[x/poly.length,y/poly.length]}
+// front/middle/back along the line from player to green centre
+function fmb(p,poly){
+  const c=centroid(poly),b=rad(bear(p,c)),ux=Math.sin(b),uy=Math.cos(b);
+  let lo=1e9,hi=-1e9;
+  // densify edges, keep points within 6 yds of the line of play
+  for(let i=0;i<poly.length;i++){const a=xy(poly[i],p),d=xy(poly[(i+1)%poly.length],p);
+    for(let t=0;t<=1;t+=.1){const x=a[0]+(d[0]-a[0])*t,y=a[1]+(d[1]-a[1])*t,along=x*ux+y*uy,lat=Math.abs(x*uy-y*ux);
+      if(lat<6){lo=Math.min(lo,along);hi=Math.max(hi,along)}}}
+  const m=dist(p,c);if(lo>1e8){lo=m-8;hi=m+8}
+  return[lo,m,hi];
+}
+// elevation along the hole profile at a given distance from the tee
+function elevAt(hole,d){const pr=hole.prof;if(!pr||!pr.length)return null;
+  if(d<=pr[0][0])return pr[0][1];for(let i=1;i<pr.length;i++)if(d<=pr[i][0]){const a=pr[i-1],b=pr[i],t=(d-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t}return pr[pr.length-1][1]}
+function along(hole,p){const g=centroid(hole.green),L=dist(hole.tee,g),v=xy(p,hole.tee),w=xy(g,hole.tee);return Math.max(0,Math.min(L,(v[0]*w[0]+v[1]*w[1])/L))}
+// which hole: nearest tee->green line segment
+function findHole(p){let best=null,bd=1e9;COURSE.forEach(h=>{const g=centroid(h.green),v=xy(p,h.tee),w=xy(g,h.tee),L2=w[0]**2+w[1]**2,t=Math.max(0,Math.min(1,(v[0]*w[0]+v[1]*w[1])/L2)),d=Math.hypot(v[0]-w[0]*t,v[1]-w[1]*t);if(d<bd){bd=d;best=h.h}});return bd<60?best:null}
+const tempF=()=>1+0.006*((wx?.t??base)-base)/10;
+const today=c=>carries[c]*tempF();
+function pick(pl){const l=CLUBS.map(([c])=>[c,today(c)]).filter(([c])=>c!=="Driver");if(pl<l[l.length-1][1]-10)return l[l.length-1][0]+" (less than full)";let k=l.filter(([,t])=>t>=pl-3).pop();return k?k[0]:l[0][0]}
+function wind(b){if(!wx)return{head:0,cross:0};const w=wx.w+(Math.max(wx.g,wx.w)-wx.w)/2,a=rad(wx.d-b);return{head:w*Math.cos(a),cross:w*Math.sin(a)}}
+function draw(){
+  document.body.classList.toggle("posted",$("posted").checked);
+  const hole=COURSE.find(h=>h.h===cur);
+  $("hn").textContent=cur;$("hp").textContent=hole?`Par ${hole.par}`:"";
+  if(!COURSE.length){$("why").innerHTML="Course map not loaded yet.";return}
+  if(!pos||!hole){$("why").textContent=pos?"Hole not found.":"Waiting for GPS…";return}
+  const [f,m,b]=fmb(pos,hole.green),br=bear(pos,centroid(hole.green));
+  const me=elevAt(hole,along(hole,pos)),ge=elevAt(hole,1e9),ft=(me!=null&&ge!=null)?ge-me:0;
+  const wc=wind(br),hd=wc.head,wf=hd>0?.01*hd:.005*hd;
+  const adj=y=>Math.round(y+ft/3+y*wf);
+  [["f",f],["m",m],["b",b]].forEach(([k,y])=>{$("r"+k).textContent=Math.round(y);$("p"+k).textContent=adj(y)});
+  const pm=adj(m);$("club").textContent=pick(pm);
+  const x=Math.round(Math.abs(wc.cross)),h=Math.round(hd);
+  $("why").innerHTML=`Grey = laser yards. Elevation <b>${ft>=0?"+":""}${Math.round(ft/3)}</b> (${Math.round(ft)} ft) · Wind <b>${Math.abs(h)<1?"none":h>0?"into "+h+" mph":"down "+(-h)+" mph"}</b>${x>=2?` · from the ${wc.cross>0?"right":"left"} ${x} mph, aim ${wc.cross>0?"right":"left"}`:""} · ${wx?`${Math.round(wx.t)}°F, already in the club carries`:"no weather yet"}`;
+}
+function onPos(p){pos=[p.coords.latitude,p.coords.longitude];acc=p.coords.accuracy;
+  if(auto&&COURSE.length){const h=findHole(pos);if(h&&h!==cur){cur=h;sv("cy_hole",cur)}}
+  $("gps").textContent=`GPS ±${Math.round(acc*Y)} yds${acc*Y>10?" (weak, wait a moment)":""}`;draw()}
+if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,e=>{$("gps").textContent="Location is off. Allow location for this site in Settings › Safari."},{enableHighAccuracy:true,maximumAge:3000});
+async function getWx(){try{const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=37.788&longitude=-121.960&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&temperature_unit=fahrenheit&wind_speed_unit=mph");const j=await r.json(),c=j.current;wx={t:c.temperature_2m,w:c.wind_speed_10m,d:c.wind_direction_10m,g:c.wind_gusts_10m};draw()}catch(e){$("why").textContent="Weather unavailable; numbers show elevation only."}}
+getWx();setInterval(getWx,10*60*1000);
+$("prev").onclick=()=>{auto=false;$("auto").textContent="Auto hole: off";cur=cur>1?cur-1:18;sv("cy_hole",cur);draw()};
+$("next").onclick=()=>{auto=false;$("auto").textContent="Auto hole: off";cur=cur<18?cur+1:1;sv("cy_hole",cur);draw()};
+$("auto").onclick=()=>{auto=!auto;$("auto").textContent="Auto hole: "+(auto?"on":"off");if(auto&&pos)onPos({coords:{latitude:pos[0],longitude:pos[1],accuracy:acc}})};
+$("posted").onchange=()=>{sv("cy_posted",$("posted").checked);draw()};
+$("ct").innerHTML=CLUBS.map(([c])=>`<tr><td>${c}</td><td><input type="number" data-c="${c}" value="${carries[c]}"></td></tr>`).join("");
+$("ct").onchange=e=>{const c=e.target.dataset.c;if(c){carries[c]=parseFloat(e.target.value)||carries[c];sv("cy_carries",carries);draw()}};
+$("base").value=base;$("base").onchange=()=>{base=parseFloat($("base").value)||70;sv("cy_base",base);draw()};
+$("setb").onclick=()=>$("set").showModal();$("close").onclick=()=>$("set").close();
+window.__test={COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
+draw();
+}
+</script></body></html>
