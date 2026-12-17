@@ -33,6 +33,13 @@ button{font:inherit;min-height:48px;min-width:48px;border-radius:12px;border:1px
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(94vw,460px)}
 dialog table{width:100%;border-collapse:collapse}dialog td{padding:4px}dialog input{font-size:16px;width:80px;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .warn{color:var(--y)}
+.mp{position:fixed;inset:0;background:var(--bg);display:none;z-index:6;flex-direction:column;padding:env(safe-area-inset-top) 8px calc(env(safe-area-inset-bottom) + 6px)}
+.mp.on{display:flex}.mp .hd{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+.mp svg{flex:1;width:100%;min-height:0;touch-action:none;border-radius:14px;background:#2f6b3f}
+.mp .info{background:var(--card);border-radius:14px;padding:8px 12px;margin-top:6px;min-height:64px;font-size:17px}
+.mp .info b{font-size:24px;color:var(--y)}
+.mp .att{font-size:10px;color:var(--mute);text-align:right}
+
 .pr{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 8px) 12px 24px;display:none;z-index:5}
 .pr.on{display:block}
 .pr h2{margin:4px 0 8px}.pr .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
@@ -60,6 +67,7 @@ dialog table{width:100%;border-collapse:collapse}dialog td{padding:4px}dialog in
 <div class="bar">
  <label class="sw"><input type="checkbox" id="posted"> Posted round (plain yardages only)</label>
  <button id="auto">Auto hole: on</button>
+ <button id="mapb">Hole map</button>
  <button id="gr">Putt read (practice)</button>
 </div>
 <div class="gps" id="gps"></div>
@@ -74,6 +82,12 @@ dialog table{width:100%;border-collapse:collapse}dialog td{padding:4px}dialog in
 <p><label>Break multiplier <input id="bmul" type="number" step="0.05" value="1"></label><br><span class="gps">Raise it if putts keep missing on the low side, lower it if they miss high.</span></p>
 <p><button id="close">Done</button></p></dialog>
 
+<section class="mp" id="mp">
+<div class="hd"><div class="hole"><button id="mprev">‹</button><b id="mhn" style="font-size:26px">–</b><span id="mhp"></span><button id="mnext">›</button></div><button id="mpx">Close</button></div>
+<svg id="msvg"></svg>
+<div class="info" id="minfo">Tap the map to measure to any spot.</div>
+<div class="att">Map © OpenStreetMap contributors</div>
+</section>
 <section class="pr" id="pr">
 <div class="row" style="justify-content:space-between"><h2>Putt read</h2><button id="prx">Close</button></div>
 <div class="prac">PRACTICE ONLY. Using this in a round you post breaks Rule 4.3.</div>
@@ -89,6 +103,7 @@ dialog table{width:100%;border-collapse:collapse}dialog td{padding:4px}dialog in
 <div id="out"></div>
 </section>
 
+<script src="features.js"></script>
 <script>
 {
 /* ===== Course data (filled from OpenStreetMap + USGS) =====
@@ -147,7 +162,7 @@ function draw(){
 }
 function onPos(p){pos=[p.coords.latitude,p.coords.longitude];acc=p.coords.accuracy;
   if(auto&&COURSE.length){const h=findHole(pos);if(h&&h!==cur){cur=h;sv("cy_hole",cur)}}
-  $("gps").textContent=`GPS ±${Math.round(acc*Y)} yds${acc*Y>10?" (weak, wait a moment)":""}`;draw()}
+  $("gps").textContent=`GPS ±${Math.round(acc*Y)} yds${acc*Y>10?" (weak, wait a moment)":""}`;draw();if($("mp").classList.contains("on"))mapDraw()}
 if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,e=>{$("gps").textContent="Location is off. Allow location for this site in Settings › Safari."},{enableHighAccuracy:true,maximumAge:3000});
 async function getWx(){try{const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=37.788&longitude=-121.960&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&temperature_unit=fahrenheit&wind_speed_unit=mph");const j=await r.json(),c=j.current;if(!c)throw 0;wx={t:c.temperature_2m,w:c.wind_speed_10m,d:c.wind_direction_10m,g:c.wind_gusts_10m,src:"Open-Meteo"};draw()}catch(e){try{await getNws()}catch(e2){$("why").textContent="Weather unavailable; numbers show elevation only."}}}
 const CMP={N:0,NNE:22.5,NE:45,ENE:67.5,E:90,ESE:112.5,SE:135,SSE:157.5,S:180,SSW:202.5,SW:225,WSW:247.5,W:270,WNW:292.5,NW:315,NNW:337.5};
@@ -254,7 +269,43 @@ $("grset").onchange=()=>{grOn=$("grset").checked;sv("cy_gr",grOn);grUI()};
 $("stimp").onchange=()=>{stimp=parseFloat($("stimp").value)||10;sv("cy_stimp",stimp)};
 $("bmul").onchange=()=>{bmul=parseFloat($("bmul").value)||1;sv("cy_bmul",bmul)};
 window.__putt={solvePutt,fitQuad,readPutt,setPin:p=>pin=p,setHead:h=>head=h};
-window.__test={COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
+
+/* ===== Hole map ===== */
+let mtgt=null;const FEATS=window.FEAT||[];
+const COL={trees:"#1f4d2c",fairway:"#5aa35f",tee:"#6fb86f",green:"#8fdc84",bunker:"#e8d9a6",water:"#3d86c6",path:"#9a9a8a"};
+function frame(hole){const t=hole.tee,g=centroid(hole.green),w=xy(g,t),L=Math.hypot(w[0],w[1]),u=[w[0]/L,w[1]/L];
+ const loc=p=>{const v=xy(p,t);return[v[0]*u[1]-v[1]*u[0],v[0]*u[0]+v[1]*u[1]]}; // [lat(right+), along]
+ const pts=[...hole.line,...hole.green].map(loc);let x0=Math.min(...pts.map(p=>p[0]))-45,x1=Math.max(...pts.map(p=>p[0]))+45,y0=-15,y1=Math.max(...pts.map(p=>p[1]))+25;
+ const unloc=q=>{const vx=q[0]*u[1]+q[1]*u[0],vy=-q[0]*u[0]+q[1]*u[1];return[t[0]+vy/Y/R/rad(1),t[1]+vx/Y/(R*Math.cos(rad(t[0])))/rad(1)]};
+ return{loc,unloc,x0,x1,y0,y1}}
+function mapDraw(){const hole=COURSE.find(h=>h.h===cur);$("mhn").textContent=cur;$("mhp").textContent=hole?` Par ${hole.par}`:"";const sv=$("msvg");if(!hole){sv.innerHTML="";return}
+ const F=frame(hole),bw=sv.clientWidth||360,bh=sv.clientHeight||560,sc=Math.min(bw/(F.x1-F.x0),bh/(F.y1-F.y0)),cx=(F.x0+F.x1)/2;
+ const S=q=>[bw/2+(q[0]-cx)*sc,bh-8-(q[1]-F.y0)*sc];const P=c=>c.map(p=>S(F.loc(p)).map(v=>v.toFixed(1)).join(",")).join(" ");
+ const inView=c=>c.some(p=>{const q=F.loc(p);return q[0]>F.x0-60&&q[0]<F.x1+60&&q[1]>F.y0-60&&q[1]<F.y1+60});
+ let h=`<rect width="${bw}" height="${bh}" fill="#356f42"/>`;
+ ["trees","fairway","water","tee","bunker","green"].forEach(k=>FEATS.filter(f=>f[0]===k&&inView(f[1])).forEach(f=>{h+=`<polygon points="${P(f[1])}" fill="${COL[k]}" stroke="${k==="green"&&f[1]===hole.green?"#fff":"none"}" stroke-width="1"/>`}));
+ FEATS.filter(f=>f[0]==="path"&&inView(f[1])).forEach(f=>h+=`<polyline points="${P(f[1])}" fill="none" stroke="${COL.path}" stroke-width="2"/>`);
+ h+=`<polygon points="${P(hole.green)}" fill="${COL.green}" stroke="#fff" stroke-width="1.5"/>`;
+ h+=`<polyline points="${P(hole.line)}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-dasharray="4 6"/>`;
+ // 50-yd marks along the line from the green
+ const gc=centroid(hole.green);const me=pos&&dist(pos,gc)<700?pos:null;const from=me||hole.tee;
+ if(mtgt){const a=S(F.loc(from)),b=S(F.loc(mtgt)),c=S(F.loc(gc));
+  h+=`<polyline points="${a.join(",")} ${b.join(",")} ${c.join(",")}" fill="none" stroke="#f2c230" stroke-width="2.5"/>`;
+  const d1=Math.round(dist(from,mtgt)),d2=Math.round(dist(mtgt,gc)),lab=(p,q,t)=>`<text x="${(p[0]+q[0])/2+8}" y="${(p[1]+q[1])/2}" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" font-size="16" font-weight="700">${t}</text>`;
+  h+=lab(a,b,d1)+lab(b,c,d2)+`<circle cx="${b[0]}" cy="${b[1]}" r="9" fill="none" stroke="#f2c230" stroke-width="3"/><circle cx="${b[0]}" cy="${b[1]}" r="2.5" fill="#f2c230"/>`}
+ if(me){const m=S(F.loc(me));h+=`<circle cx="${m[0]}" cy="${m[1]}" r="8" fill="#2d8cff" stroke="#fff" stroke-width="2.5"/>`}
+ sv.setAttribute("viewBox",`0 0 ${bw} ${bh}`);sv.innerHTML=h;sv._F=F;sv._S={sc,cx,bw,bh};
+ if(mtgt){const d1=dist(from,mtgt),d2=dist(mtgt,gc),br=bear(from,mtgt),wc=wind(br),hd=wc.head,wf=hd>0?.01*hd:.005*hd;
+  const e0=elevAt(hole,along(hole,from)),e1=elevAt(hole,along(hole,mtgt)),ft=(e0!=null&&e1!=null)?e1-e0:0,pl=Math.round(d1+ft/3+d1*wf);
+  const posted=$("posted").checked;
+  $("minfo").innerHTML=`<b>${Math.round(d1)}</b> yds ${me?"from you":"from the tee (no GPS on this hole)"}${posted?"":` · plays <b>${pl}</b> · ${pl>today("3-wood")+15?"driver":pick(pl)}`}<br>Then <b>${Math.round(d2)}</b> to the middle of the green`}
+ else $("minfo").innerHTML=me?`<b>${Math.round(dist(me,gc))}</b> yds to the middle. Tap the map to measure to any spot.`:"Tap the map to measure to any spot."}
+$("msvg").addEventListener("pointerdown",e=>{const sv=$("msvg"),F=sv._F,Sx=sv._S;if(!F)return;const r=sv.getBoundingClientRect(),x=(e.clientX-r.left)*Sx.bw/r.width,y=(e.clientY-r.top)*Sx.bh/r.height;
+ const q=[(x-Sx.bw/2)/Sx.sc+Sx.cx,(Sx.bh-8-y)/Sx.sc+F.y0];mtgt=F.unloc(q);mapDraw()});
+$("mapb").onclick=()=>{mtgt=null;$("mp").classList.add("on");mapDraw()};$("mpx").onclick=()=>$("mp").classList.remove("on");
+$("mprev").onclick=()=>{$("prev").click();mtgt=null;mapDraw()};$("mnext").onclick=()=>{$("next").click();mtgt=null;mapDraw()};
+
+window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
 draw();
 }
 </script></body></html>
