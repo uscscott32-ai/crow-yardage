@@ -189,15 +189,24 @@ async function lidar(ctr,half,o,note){const n=half>7?9:7,sp=2*half/(n-1),jobs=[]
   const z=await Promise.all(part.map(([x,y])=>epqs(o[0]+y/R/rad(1),o[1]+x/(R*Math.cos(rad(o[0])))/rad(1))));
   part.forEach(([x,y],i)=>{if(z[i]!=null)out.push([x,y,z[i]])});done+=part.length;note(`Loading slope map ${Math.round(100*done/jobs.length)}%`)}
  if(out.length<jobs.length*.45)return null;return fitQuad(out)}
-function prDraw(r,b,h){const ux=(h[0]-b[0])/r.D,uy=(h[1]-b[1])/r.D,W=300,H=300,sc=Math.min(240/r.D,260/Math.max(r.D,.5));
- const T=p=>{const dx=p[0]-b[0],dy=p[1]-b[1],a=dx*ux+dy*uy,l=dx*-uy+dy*ux;return[W/2-l*sc,H-25-a*sc]};
- const path=r.P.map(T).map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" "),hp=T(h),bp=T(b);
- const aimP=T([b[0]+(ux*r.D-uy*r.aim),b[1]+(uy*r.D+ux*r.aim)]);
- return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:340px;background:#1d5a3a;border-radius:14px;display:block;margin:auto">
- <line x1="${bp[0]}" y1="${bp[1]}" x2="${aimP[0]}" y2="${aimP[1]}" stroke="#f2c230" stroke-dasharray="6 5" stroke-width="2"/>
- <circle cx="${aimP[0]}" cy="${aimP[1]}" r="5" fill="#f2c230"/>
- <polyline points="${path}" fill="none" stroke="#fff" stroke-width="2.5"/>
- <circle cx="${hp[0]}" cy="${hp[1]}" r="${Math.max(4,HR*sc)}" fill="#000"/><circle cx="${bp[0]}" cy="${bp[1]}" r="5" fill="#fff"/></svg>`}
+function prDraw(r,b,h,gf){const ux=(h[0]-b[0])/r.D,uy=(h[1]-b[1])/r.D,W=300,H=330;
+ const loc=p=>{const dx=p[0]-b[0],dy=p[1]-b[1];return[dx*ux+dy*uy,dx*-uy+dy*ux]};
+ const pts=r.P.map(loc),maxA=Math.max(r.D+.5,...pts.map(q=>q[0])),maxL=Math.max(Math.abs(r.aim),...pts.map(q=>Math.abs(q[1])),.05);
+ const sa=250/maxA,ex=Math.max(1,Math.min(6,(W*.33)/(maxL*sa))),sl=sa*ex;
+ const T=q=>[W/2-q[1]*sl,H-40-q[0]*sa+0];
+ const path=pts.map(T).map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" "),hp=T([r.D,0]),bp=T([0,0]),ap=T([r.D,r.aim]);
+ const g=gf((b[0]+h[0])/2,(b[1]+h[1])/2),gl=loc([b[0]-g[0],b[1]-g[1]]),gm=Math.hypot(gl[0],gl[1])||1,fx=-gl[1]/gm,fy=-gl[0]/gm;
+ const cx=r.aim>0?W-44:44,cy=H-62;
+ return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:360px;background:#1d5a3a;border-radius:14px;display:block;margin:auto;font:12px -apple-system,sans-serif">
+ <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#cfe8d8"/></marker></defs>
+ <line x1="${bp[0]}" y1="${bp[1]}" x2="${ap[0]}" y2="${ap[1]}" stroke="#f2c230" stroke-dasharray="6 5" stroke-width="2"/>
+ <circle cx="${ap[0]}" cy="${ap[1]}" r="6" fill="#f2c230"/><text x="${Math.max(36,Math.min(W-36,ap[0]))}" y="${ap[1]-14}" fill="#f2c230" text-anchor="middle" font-weight="700">Aim here</text>
+ <polyline points="${path}" fill="none" stroke="#fff" stroke-width="3"/>
+ <circle cx="${hp[0]}" cy="${hp[1]}" r="7" fill="#000" stroke="#fff"/><text x="${hp[0]+(r.aim>0?12:-12)}" y="${hp[1]+4}" fill="#fff" text-anchor="${r.aim>0?"start":"end"}">Hole</text>
+ <circle cx="${bp[0]}" cy="${bp[1]}" r="6" fill="#fff"/><text x="${bp[0]}" y="${bp[1]+22}" fill="#fff" text-anchor="middle">Ball</text>
+ <circle cx="${cx}" cy="${cy}" r="30" fill="#174a30"/><line x1="${cx-fx*20}" y1="${cy-fy*20}" x2="${cx+fx*20}" y2="${cy+fy*20}" stroke="#cfe8d8" stroke-width="3" marker-end="url(#ah)"/>
+ <text x="${cx}" y="${cy-38}" fill="#cfe8d8" text-anchor="middle">Green falls</text>
+ ${ex>1.05?`<text x="10" y="18" fill="#cfe8d8">Side-to-side drawn ${ex.toFixed(1)}× wider</text>`:""}</svg>`}
 function sev(p){return p<1?"Gentle":p<2?"Moderate":p<3?"Strong":"Severe"}
 async function readPutt(){const out=$("out"),L=(parseFloat($("pl").value)||0)*FT,man=$("src").value==="man";
  if(L<.5){out.innerHTML='<p class="warn">Enter the putt length.</p>';return}
@@ -223,7 +232,7 @@ async function readPutt(){const out=$("out"),L=(parseFloat($("pl").value)||0)*FT
  const hill=Math.abs(di)<1?"Flat":di>0?`Uphill ${di} in`:`Downhill ${-di} in`;
  out.innerHTML=`<div class="res"><div class="big">${brk}</div><div class="big" style="font-weight:600">${aim}</div>
  <div><b>${hill}</b>. Hit it like a ${Math.round(r.flat/FT)} ft flat putt (17 in past if it misses).</div>
- <div>Slope ${sev(sl)}: ${sl.toFixed(1)}% average along the line. Speed ${stimp} stimp.</div></div>${prDraw(r,b,h)}
+ <div>Slope ${sev(sl)}: ${sl.toFixed(1)}% average along the line. Speed ${stimp} stimp.</div></div>${prDraw(r,b,h,gf)}
  <p class="gps">${man?"From your numbers.":"From USGS lidar (1 m grid, smoothed). Small ridges and tiers can be missed and the survey may be older than the green."} Expect about ±30% on break. Check it against what the ball does and tune the break multiplier in settings.</p>`}
 $("dsel").innerHTML+=Object.entries(CMP).map(([k,v])=>`<option value="${v}">${k}</option>`).join("");
 $("gr").onclick=()=>{$("pr").classList.add("on")};$("prx").onclick=()=>$("pr").classList.remove("on");
