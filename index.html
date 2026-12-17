@@ -33,6 +33,18 @@ button{font:inherit;min-height:48px;min-width:48px;border-radius:12px;border:1px
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(94vw,460px)}
 dialog table{width:100%;border-collapse:collapse}dialog td{padding:4px}dialog input{font-size:16px;width:80px;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .warn{color:var(--y)}
+.pr{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top) + 8px) 12px 24px;display:none;z-index:5}
+.pr.on{display:block}
+.pr h2{margin:4px 0 8px}.pr .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.pr input,.pr select{font-size:18px;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:90px}
+.pr .step{background:var(--card);border-radius:14px;padding:10px 12px;margin:8px 0}
+.pr .step b{color:var(--y)}
+.big{font-size:26px;font-weight:800;line-height:1.2}
+.res{background:var(--y);color:#10231a;border-radius:14px;padding:12px;margin:10px 0}
+.res div{margin:2px 0}
+.prac{color:var(--y);font-size:13px}
+#gr{display:none}.grOn #gr{display:inline-block}.posted #gr{display:none!important}
+
 </style></head><body>
 <div class="top">
  <div class="hole"><button id="prev" aria-label="Previous hole">‹</button><div><b id="hn">–</b> <span id="hp"></span></div><button id="next" aria-label="Next hole">›</button></div>
@@ -48,6 +60,7 @@ dialog table{width:100%;border-collapse:collapse}dialog td{padding:4px}dialog in
 <div class="bar">
  <label class="sw"><input type="checkbox" id="posted"> Posted round (plain yardages only)</label>
  <button id="auto">Auto hole: on</button>
+ <button id="gr">Putt read (practice)</button>
 </div>
 <div class="gps" id="gps"></div>
 
@@ -55,7 +68,26 @@ dialog table{width:100%;border-collapse:collapse}dialog td{padding:4px}dialog in
 <p class="gps">Stock-temperature carries (°F below). Saved on this phone only.</p>
 <table id="ct"></table>
 <p><label>Carries measured at °F <input id="base" type="number" value="70"></label></p>
+<h3>Practice green read</h3>
+<p><label class="sw"><input type="checkbox" id="grset"> Show putt read (practice only, hidden in posted rounds)</label></p>
+<p><label>Green speed (stimp) <input id="stimp" type="number" step="0.5" value="10"></label></p>
+<p><label>Break multiplier <input id="bmul" type="number" step="0.05" value="1"></label><br><span class="gps">Raise it if putts keep missing on the low side, lower it if they miss high.</span></p>
 <p><button id="close">Done</button></p></dialog>
+
+<section class="pr" id="pr">
+<div class="row" style="justify-content:space-between"><h2>Putt read</h2><button id="prx">Close</button></div>
+<div class="prac">PRACTICE ONLY. Using this in a round you post breaks Rule 4.3.</div>
+<div class="step"><b>1.</b> Stand at the hole and tap <button id="mpin">Mark pin</button> <span id="pins" class="gps"></span></div>
+<div class="step"><b>2.</b> Putt length <input id="pl" type="number" inputmode="decimal" value="10"> ft <span class="gps">(1 big step ≈ 3 ft)</span></div>
+<div class="step"><b>3.</b> Stand behind your ball, point the top of the phone at the hole, tap <button id="mdir">Lock direction</button> <span id="dirs" class="gps"></span>
+<div class="row gps">No compass? Putt heads toward <select id="dsel"><option value="">–</option></select></div></div>
+<div class="step"><b>4.</b> Slope from <select id="src" style="width:auto"><option value="lidar">USGS lidar map (auto)</option><option value="man">I'll enter it</option></select>
+<div id="manb" style="display:none">
+<div class="row">Side slope <input id="ss" type="number" step="0.25" value="1"> % high on the <select id="sh" style="width:auto"><option value="r">right</option><option value="l">left</option></select></div>
+<div class="row">Along the line <input id="su" type="number" step="0.25" value="0"> % <select id="sd" style="width:auto"><option value="u">uphill</option><option value="d">downhill</option></select></div></div></div>
+<button id="read" style="width:100%;background:var(--y);color:#10231a;font-weight:800">Read the putt</button>
+<div id="out"></div>
+</section>
 
 <script>
 {
@@ -127,6 +159,90 @@ $("ct").innerHTML=CLUBS.map(([c])=>`<tr><td>${c}</td><td><input type="number" da
 $("ct").onchange=e=>{const c=e.target.dataset.c;if(c){carries[c]=parseFloat(e.target.value)||carries[c];sv("cy_carries",carries);draw()}};
 $("base").value=base;$("base").onchange=()=>{base=parseFloat($("base").value)||70;sv("cy_base",base);draw()};
 $("setb").onclick=()=>$("set").showModal();$("close").onclick=()=>$("set").close();
+
+/* ===== Practice green read ===== */
+const GH=9.81,HR=.054,PAST=.43,FT=.3048,IN=.0254;
+let grOn=ld("cy_gr",false),stimp=ld("cy_stimp",10),bmul=ld("cy_bmul",1),pin=null,head=null,pinFix=[];
+function fric(st){return 1.83*1.83/(2*st*FT)}
+function roll(gf,s,vx,vy,af){let x=s[0],y=s[1];const path=[[x,y]],dt=.004;
+ for(let i=0;i<20000;i++){const sp=Math.hypot(vx,vy);if(sp<.005)break;const[gx,gy]=gf(x,y);
+  vx+=(-af*vx/sp-5/7*GH*gx)*dt;vy+=(-af*vy/sp-5/7*GH*gy)*dt;x+=vx*dt;y+=vy*dt;if(i%10==0)path.push([x,y]);
+  if(Math.hypot(vx,vy)<.01&&5/7*GH*Math.hypot(gx,gy)<af)break}path.push([x,y]);return path}
+function shot(gf,b,h,a,v,af){const P=roll(gf,b,v*Math.cos(a),v*Math.sin(a),af),dx=h[0]-b[0],dy=h[1]-b[1],D=Math.hypot(dx,dy),ux=dx/D,uy=dy/D,e=P[P.length-1];
+ let bi=0,bd=1e9;P.forEach((p,i)=>{const d=Math.hypot(p[0]-h[0],p[1]-h[1]);if(d<bd){bd=d;bi=i}});const p=P[bi];
+ return{along:(e[0]-b[0])*ux+(e[1]-b[1])*uy,lat:(p[0]-h[0])*-uy+(p[1]-h[1])*ux,P}}
+function solvePutt(gf,b,h,st){const af=fric(st),D=Math.hypot(h[0]-b[0],h[1]-b[1]),base=Math.atan2(h[1]-b[1],h[0]-b[0]);
+ const spd=a=>{let lo=.05,hi=8;for(let k=0;k<36;k++){const m=(lo+hi)/2;if(shot(gf,b,h,a,m,af).along<D+PAST)lo=m;else hi=m}return(lo+hi)/2};
+ const lat=a=>shot(gf,b,h,a,spd(a),af).lat;let lo=base-.7,hi=base+.7,fl=lat(lo),fh=lat(hi);if(fl*fh>0)return null;
+ for(let k=0;k<28;k++){const m=(lo+hi)/2,f=lat(m);if(f*fl>0){lo=m;fl=f}else hi=m}
+ const a=(lo+hi)/2,v=spd(a);return{D,aim:D*Math.tan(a-base),flat:v*v/(2*af)-PAST,P:shot(gf,b,h,a,v,af).P,base}}
+function solveLin(M,y){const n=y.length;for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(M[r][i])>Math.abs(M[p][i]))p=r;[M[i],M[p]]=[M[p],M[i]];[y[i],y[p]]=[y[p],y[i]];
+ for(let r=i+1;r<n;r++){const f=M[r][i]/M[i][i];for(let c=i;c<n;c++)M[r][c]-=f*M[i][c];y[r]-=f*y[i]}}
+ const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let t=y[i];for(let c=i+1;c<n;c++)t-=M[i][c]*x[c];x[i]=t/M[i][i]}return x}
+function fitQuad(pts){const f=(x,y)=>[1,x,y,x*x,x*y,y*y],M=[...Array(6)].map(()=>Array(6).fill(0)),r=Array(6).fill(0);
+ pts.forEach(([x,y,z])=>{const v=f(x,y);for(let i=0;i<6;i++){r[i]+=v[i]*z;for(let j=0;j<6;j++)M[i][j]+=v[i]*v[j]}});const c=solveLin(M,r);
+ return{z:(x,y)=>c[0]+c[1]*x+c[2]*y+c[3]*x*x+c[4]*x*y+c[5]*y*y,g:(x,y)=>[c[1]+2*c[3]*x+c[4]*y,c[2]+c[4]*x+2*c[5]*y]}}
+async function epqs(lat,lon){for(let t=0;t<5;t++){try{const r=await fetch(`https://epqs.nationalmap.gov/v1/json?x=${lon.toFixed(7)}&y=${lat.toFixed(7)}&units=Meters&wkid=4326`);const j=await r.json();const v=parseFloat(j.value);if(isFinite(v)&&v>-1000)return v}catch(e){}}return null}
+async function lidar(ctr,half,o,note){const n=half>7?9:7,sp=2*half/(n-1),jobs=[];
+ for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=ctr[0]-half+i*sp,y=ctr[1]-half+j*sp;jobs.push([x,y])}
+ const out=[];let done=0;for(let k=0;k<jobs.length;k+=12){const part=jobs.slice(k,k+12);
+  const z=await Promise.all(part.map(([x,y])=>epqs(o[0]+y/R/rad(1),o[1]+x/(R*Math.cos(rad(o[0])))/rad(1))));
+  part.forEach(([x,y],i)=>{if(z[i]!=null)out.push([x,y,z[i]])});done+=part.length;note(`Loading slope map ${Math.round(100*done/jobs.length)}%`)}
+ if(out.length<jobs.length*.45)return null;return fitQuad(out)}
+function prDraw(r,b,h){const ux=(h[0]-b[0])/r.D,uy=(h[1]-b[1])/r.D,W=300,H=300,sc=Math.min(240/r.D,260/Math.max(r.D,.5));
+ const T=p=>{const dx=p[0]-b[0],dy=p[1]-b[1],a=dx*ux+dy*uy,l=dx*-uy+dy*ux;return[W/2-l*sc,H-25-a*sc]};
+ const path=r.P.map(T).map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" "),hp=T(h),bp=T(b);
+ const aimP=T([b[0]+(ux*r.D-uy*r.aim),b[1]+(uy*r.D+ux*r.aim)]);
+ return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:340px;background:#1d5a3a;border-radius:14px;display:block;margin:auto">
+ <line x1="${bp[0]}" y1="${bp[1]}" x2="${aimP[0]}" y2="${aimP[1]}" stroke="#f2c230" stroke-dasharray="6 5" stroke-width="2"/>
+ <circle cx="${aimP[0]}" cy="${aimP[1]}" r="5" fill="#f2c230"/>
+ <polyline points="${path}" fill="none" stroke="#fff" stroke-width="2.5"/>
+ <circle cx="${hp[0]}" cy="${hp[1]}" r="${Math.max(4,HR*sc)}" fill="#000"/><circle cx="${bp[0]}" cy="${bp[1]}" r="5" fill="#fff"/></svg>`}
+function sev(p){return p<1?"Gentle":p<2?"Moderate":p<3?"Strong":"Severe"}
+async function readPutt(){const out=$("out"),L=(parseFloat($("pl").value)||0)*FT,man=$("src").value==="man";
+ if(L<.5){out.innerHTML='<p class="warn">Enter the putt length.</p>';return}
+ const hd=head??(($("dsel").value!=="")?parseFloat($("dsel").value):null);
+ let gf,zf=null,o=pin;
+ if(man){const s=(parseFloat($("ss").value)||0)/100*($("sh").value==="r"?1:-1),u=(parseFloat($("su").value)||0)/100*($("sd").value==="u"?1:-1);
+  // line frame: hole along +x, left = +y. Uphill toward hole = +x gradient; high on right = rises toward -y
+  gf=()=>[u,-s];zf=(x,y)=>u*x-s*y;var b=[0,0],h=[L,0]}
+ else{if(!pin){out.innerHTML='<p class="warn">Mark the pin first (step 1).</p>';return}
+  if(hd==null){out.innerHTML='<p class="warn">Lock the direction first (step 3).</p>';return}
+  const t=rad(hd);var h=[0,0],b=[-L*Math.sin(t),-L*Math.cos(t)];
+  out.innerHTML='<p class="gps">Loading slope map…</p>';
+  const q=await lidar([(b[0]+h[0])/2,(b[1]+h[1])/2],Math.max(4,L/2+2.5),pin,m=>out.innerHTML=`<p class="gps">${m}</p>`);
+  if(!q){out.innerHTML='<p class="warn">Could not load the slope map (no signal?). Use "I\'ll enter it".</p>';return}
+  gf=(x,y)=>{const g=q.g(x,y);return g};zf=q.z}
+ const gfm=(x,y)=>gf(x,y).map(v=>v*bmul);
+ const r=solvePutt(gfm,b,h,stimp);if(!r){out.innerHTML='<p class="warn">This putt cannot stop near the hole on that slope. Check the numbers.</p>';return}
+ const aimIn=Math.round(Math.abs(r.aim)/IN),cups=(Math.abs(r.aim)/(2*HR)).toFixed(1);
+ const di=Math.round((zf(h[0],h[1])-zf(b[0],b[1]))/IN);
+ let sl=0;for(let k=0;k<=10;k++){const x=b[0]+(h[0]-b[0])*k/10,y=b[1]+(h[1]-b[1])*k/10,g=gf(x,y);sl+=Math.hypot(g[0],g[1])}sl=sl/11*100;
+ const brk=aimIn<=1?"Straight putt":r.aim>0?"Breaks left to right":"Breaks right to left";
+ const aim=aimIn<=1?"Aim at the middle of the cup":`Aim <b>${aimIn} in ${r.aim>0?"left":"right"}</b> of the hole (${cups} cups)`;
+ const hill=Math.abs(di)<1?"Flat":di>0?`Uphill ${di} in`:`Downhill ${-di} in`;
+ out.innerHTML=`<div class="res"><div class="big">${brk}</div><div class="big" style="font-weight:600">${aim}</div>
+ <div><b>${hill}</b>. Hit it like a ${Math.round(r.flat/FT)} ft flat putt (17 in past if it misses).</div>
+ <div>Slope ${sev(sl)}: ${sl.toFixed(1)}% average along the line. Speed ${stimp} stimp.</div></div>${prDraw(r,b,h)}
+ <p class="gps">${man?"From your numbers.":"From USGS lidar (1 m grid, smoothed). Small ridges and tiers can be missed and the survey may be older than the green."} Expect about ±30% on break. Check it against what the ball does and tune the break multiplier in settings.</p>`}
+$("dsel").innerHTML+=Object.entries(CMP).map(([k,v])=>`<option value="${v}">${k}</option>`).join("");
+$("gr").onclick=()=>{$("pr").classList.add("on")};$("prx").onclick=()=>$("pr").classList.remove("on");
+$("src").onchange=()=>{$("manb").style.display=$("src").value==="man"?"block":"none"};
+$("mpin").onclick=()=>{if(!pos){$("pins").textContent="No GPS yet.";return}pinFix=[];$("pins").textContent="Hold still…";
+ const t0=Date.now(),iv=setInterval(()=>{if(pos)pinFix.push([pos[0],pos[1],acc]);if(Date.now()-t0>5000){clearInterval(iv);
+  const w=pinFix.map(p=>1/Math.max(1,p[2])**2),sw=w.reduce((a,b)=>a+b,0);pin=[pinFix.reduce((a,p,i)=>a+p[0]*w[i],0)/sw,pinFix.reduce((a,p,i)=>a+p[1]*w[i],0)/sw];
+  $("pins").textContent=`Pin marked (GPS ±${Math.round(acc)} m)`}},500)};
+let hdg=null;function onOri(e){if(e.webkitCompassHeading!=null)hdg=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)hdg=(360-e.alpha)%360}
+$("mdir").onclick=async()=>{try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission){const p=await DeviceOrientationEvent.requestPermission();if(p!=="granted"){$("dirs").textContent="Compass not allowed. Use the list below.";return}}}catch(e){}
+ window.addEventListener("deviceorientation",onOri);window.addEventListener("deviceorientationabsolute",onOri);$("dirs").textContent="Aim at the hole…";
+ setTimeout(()=>{if(hdg==null){$("dirs").textContent="No compass reading. Use the list below.";return}head=hdg;$("dirs").textContent=`Locked: putt heads ${Math.round(head)}°`},1500)};
+$("read").onclick=readPutt;
+$("grset").checked=grOn;$("stimp").value=stimp;$("bmul").value=bmul;
+const grUI=()=>document.body.classList.toggle("grOn",grOn);grUI();
+$("grset").onchange=()=>{grOn=$("grset").checked;sv("cy_gr",grOn);grUI()};
+$("stimp").onchange=()=>{stimp=parseFloat($("stimp").value)||10;sv("cy_stimp",stimp)};
+$("bmul").onchange=()=>{bmul=parseFloat($("bmul").value)||1;sv("cy_bmul",bmul)};
+window.__putt={solvePutt,fitQuad,readPutt,setPin:p=>pin=p,setHead:h=>head=h};
 window.__test={COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
 draw();
 }
