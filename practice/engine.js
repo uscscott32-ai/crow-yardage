@@ -1,4 +1,4 @@
-/* Crow Practice: leak engine.
+/* Grind 9.9: leak engine.
  * Input: the Shot Scope scraper JSON (deep-dive "enhanced" or post-round file) or the slim file made from it.
  * Output: strokes lost per 18 holes against Shot Scope's 10-handicap benchmark, by sub-category.
  * Works in the browser (window.CrowEngine) and in Node (module.exports).

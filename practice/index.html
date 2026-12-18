@@ -4,9 +4,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Practice">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=2">
-<title>Crow Practice</title>
+<meta name="apple-mobile-web-app-title" content="Grind 9.9">
+<meta name="theme-color" content="#0b1a13">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=1">
+<link rel="icon" href="icon-192.png">
+<title>Grind 9.9</title>
 <style>
 :root{--bg:#0d1f17;--card:#143024;--ink:#eef3ee;--mute:#a9bcb0;--y:#f2c230;--line:#24483a;--bad:#e2725b;--good:#6cc08b}
 *{box-sizing:border-box}
@@ -39,9 +42,19 @@ label{display:block;margin:10px 0 4px;color:var(--mute);font-size:14px}
 .hidden{display:none}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
 .msg{color:var(--y);font-size:14px;margin-top:6px}
+.brand{display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:800;font-size:20px;letter-spacing:.5px}.brand img{width:34px;height:34px;border-radius:8px}
+.tap{cursor:pointer}.tap:active{opacity:.7}
+.day{display:grid;grid-template-columns:44px 1fr;gap:8px}.day .d{font-weight:800;color:var(--y)}
+.day ul{margin:2px 0 0;padding-left:18px}.day li{margin:2px 0}
+.blk{background:#0b1a13;border-radius:10px;padding:8px 10px;margin-top:6px}
+.chip{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 10px;margin:4px 6px 0 0;font-size:14px}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(94vw,520px);max-height:85vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h3{margin:0 0 4px}dialog ol,dialog ul{padding-left:20px}dialog li{margin:4px 0}
 </style></head>
 <body>
 <div id="v-leaks">
+  <div class="brand"><img src="icon-192.png" alt=""><span>Grind 9.9</span></div>
   <h1>Your leaks</h1>
   <div class="sub" id="leakSub">Strokes lost per 18 holes against a 10-handicap.</div>
   <div id="areas" class="card"></div>
@@ -52,6 +65,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;t
 <div id="v-plan" class="hidden">
   <h1>This week</h1>
   <div class="sub" id="planSub"></div>
+  <div class="card" id="review"></div>
+  <h2>Schedule</h2>
+  <div id="week"></div>
+  <h2>Your top leaks and their games</h2>
+  <div class="sub">Tap any game for setup, steps and scoring.</div>
   <div id="plan"></div>
   <h2>On the course</h2>
   <div class="card" id="rules"></div>
@@ -88,10 +106,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;t
   <div class="sub" id="ver"></div>
 </div>
 
+<dialog id="dd"><div id="ddBody"></div><div style="margin-top:12px;text-align:right"><button class="b y" id="ddClose">Close</button></div></dialog>
 <nav class="tabs"><button data-v="leaks" class="on">Leaks</button><button data-v="plan">This week</button><button data-v="log">Log</button><button data-v="setup">Setup</button></nav>
 
-<script src="engine.js?v=5"></script>
-<script src="drills.js?v=5"></script>
+<script src="engine.js?v=6"></script>
+<script src="drills.js?v=6"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -194,19 +213,62 @@ function render() {
   renderPlan(); renderLog();
 }
 
+// The plan holds its top leaks steady until a review point: 3 new rounds or 4 practice days.
+function planLock() {
+  const top = RANK.leaks.filter(l => l.cost < -0.15).slice(0, 3).map(l => l.id);
+  let lk = LS.get('lock', null);
+  const roundsSince = lk ? DATA.rounds.findIndex(r => r.id === lk.round) : -1;
+  const newRounds = lk ? (roundsSince < 0 ? 99 : roundsSince) : 99;
+  const days = lk ? new Set(LOG.filter(e => e.t > lk.t).map(e => e.date)).size : 99;
+  if (!lk || newRounds >= 3 || days >= 4 || lk.force) { lk = { top, round: DATA.rounds[0].id, t: Date.now(), date: new Date().toISOString().slice(0, 10) }; LS.set('lock', lk); return Object.assign({ fresh: true, newRounds: 0, days: 0 }, lk); }
+  return Object.assign({ newRounds, days }, lk);
+}
+let PLAN = null;
+function gameCard(g, leakId) {
+  return `<div class="game tap" data-g="${esc(g.id)}" data-l="${esc(leakId || '')}"><span class="tag">${g.part}</span><b>${esc(g.name)}</b>${g.locked ? ' <span class="tag">from ' + g.after + '</span>' : ''} <span class="sub">›</span>
+      <div style="margin-top:4px;font-size:14px"><span class="lv">Level ${g.level}</span> · target ${g.target == null ? 'your first score sets it' : g.target + ' ' + esc(g.unit)}${g.best != null ? ' · best ' + g.best : ''}${g.n ? ' · ' + g.n + ' logged' : ''} · ${g.min} min${g.hard ? ' · ' + g.hard + ' hard shots' : ''}</div></div>`;
+}
 function renderPlan() {
-  const p = CrowDrills.buildPlan(RANK, LOG, { minutes: +LS.get('min', 150), today: new Date().toISOString().slice(0, 10) });
-  $('planSub').textContent = `Your top ${p.items.length} leaks get the practice time, in proportion to what they cost. Putting keeps ${p.puttingFloor} minutes a week whatever the ranking. Swing sessions stay on the Titleist program.`;
+  const today = new Date().toISOString().slice(0, 10);
+  const lk = planLock();
+  const p = CrowDrills.buildPlan(RANK, LOG, { minutes: +LS.get('min', 150), today, topIds: lk.top });
+  PLAN = p;
+  $('planSub').textContent = `Your top ${p.items.length} leaks get the practice time, in proportion to what they cost. Swing sessions stay on the Titleist program until the January reassessment.`;
+  const live = RANK.leaks.filter(l => l.cost < -0.15).slice(0, 3).map(l => l.id).join();
+  $('review').innerHTML = `<b>Plan set ${esc(lk.date)}.</b> It changes after 3 more rounds (${lk.newRounds} so far) or 4 practice days (${lk.days} so far), so each game gets enough reps to show a result.` +
+    (live !== lk.top.join() ? `<div class="msg">Your latest rounds have changed the leak order. The plan will follow at the next review.</div>` : '') +
+    `<div style="margin-top:8px"><button class="b" id="reviewNow">Review now</button></div>`;
+  $('reviewNow').addEventListener('click', () => { LS.set('lock', Object.assign(LS.get('lock', {}), { force: true })); render(); });
+  const week = CrowDrills.buildWeek(p, LOG, today);
+  $('week').innerHTML = week.map(d => `<div class="card day"><div class="d">${d.day}</div><div>
+    <ul>${d.fixed.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
+    ${d.blocks.map(b => `<div class="blk"><b>${esc(b.label)}</b> <span class="sub">· ${b.min - b.spare} of ${b.min} min${b.hardShots ? ' · ' + b.hardShots + ' hard shots' : ''}</span><div>${b.games.map(g => `<span class="chip tap" data-g="${esc(g.id)}" data-l="${esc(g.leakId || '')}">${esc(g.name)}</span>`).join('') || '<span class="sub">Nothing needed this week</span>'}</div>${b.spare >= 10 ? `<div class="sub" style="font-size:13px">${b.spare} min spare: repeat any game for your number 1 leak.</div>` : ''}</div>`).join('')}
+  </div></div>`).join('');
   $('plan').innerHTML = p.items.map((it, i) => `<div class="card ${i === 0 ? 'top3' : ''}">
     <div style="display:flex;justify-content:space-between;gap:8px"><b>${i + 1}. ${esc(it.leak.name)}</b><span class="neg" style="font-weight:700">${fmt(it.leak.cost)}</span></div>
-    <div class="sub">${it.minutes} minutes this week (${Math.round(it.share * 100)}% of practice time)</div>
-    ${it.games.map(g => `<div class="game"><span class="tag">${g.part}</span><b>${esc(g.name)}</b>${g.locked ? ' <span class="tag">from ' + g.after + '</span>' : ''}
-      <div class="sub">${esc(g.how)}</div>
-      <div style="margin-top:4px;font-size:14px"><span class="lv">Level ${g.level}</span> · target ${g.target == null ? 'your first score sets it' : g.target + ' ' + esc(g.unit)}${g.best != null ? ' · best ' + g.best : ''}${g.n ? ' · ' + g.n + ' logged' : ''} · ${g.min} min${g.hard ? ' · ' + g.hard + ' hard shots' : ''}</div>
-      <div class="sub" style="font-size:12px">${esc(g.where)} · ${esc(g.src)}</div></div>`).join('')}
+    <div class="sub">About ${Math.round(it.share * 100)}% of practice time</div>
+    ${it.games.map(g => gameCard(g, it.leak.id)).join('')}
   </div>`).join('') + `<div class="sub">Load rules: at most 30 hard short-game shots a session, 40 full swings a day, nothing after PT or the day before a round.</div>`;
   $('rules').innerHTML = p.rules.length ? p.rules.map(r => `<div class="rule">${esc(r)}</div>`).join('') : '<div class="sub">No course rules triggered.</div>';
 }
+function showDetail(id, leakId) {
+  const g = CrowDrills.GAMES.find(x => x.id === id); if (!g) return;
+  const lv = CrowDrills.levelFor(g, LOG);
+  const how = (g.howFor && g.howFor[leakId]) || g.how;
+  const T = lv.targets.map((t, i) => `Level ${i + 1}: ${t == null ? 'set by your first score' : t}`).join(' · ');
+  $('ddBody').innerHTML = `<h3>${esc(g.name)}</h3><div class="sub">${esc(g.part)} · ${g.min} min · ${g.balls} balls${g.hard ? ' · ' + g.hard + ' hard shots' : ''}${g.locked || (g.after && new Date().toISOString().slice(0, 10) < g.after) ? ' · starts ' + g.after : ''}</div>
+    <h2>Why</h2><div>${esc(g.why || '')}</div>
+    <h2>Setup</h2><div>${esc(g.setup || g.where)}</div>
+    <h2>How</h2>${g.steps ? `<ol>${g.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}${g.howFor && g.howFor[leakId] ? `<div class="sub">For this leak: ${esc(how)}</div>` : ''}
+    <h2>Score</h2><div>${esc(g.score || g.unit)}</div><div class="sub" style="margin-top:4px">${esc(T)} (${esc(g.unit)}). You are on level ${lv.level}${lv.best != null ? ', best ' + lv.best : ''}.</div>
+    ${g.faults && g.faults.length ? `<h2>Watch for</h2><ul>${g.faults.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+    <div class="sub" style="margin-top:10px">Source: ${esc(g.src)}</div>
+    <div style="margin-top:10px"><button class="b y" id="ddLog">Log a score for this game</button></div>`;
+  $('ddLog').addEventListener('click', () => { $('dd').close(); document.querySelector('nav button[data-v=log]').click(); $('lgGame').value = g.id; showGame(); });
+  $('dd').showModal(); $('dd').scrollTop = 0; document.activeElement && document.activeElement.blur();
+}
+document.addEventListener('click', e => { const t = e.target.closest('.tap'); if (t && t.dataset.g) showDetail(t.dataset.g, t.dataset.l); });
+$('ddClose').addEventListener('click', () => $('dd').close());
 
 function renderLog() {
   const sel = $('lgGame');

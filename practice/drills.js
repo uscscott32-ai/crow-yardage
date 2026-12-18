@@ -1,4 +1,4 @@
-/* Crow Practice: drill catalog and weekly plan builder.
+/* Grind: drill catalog and weekly plan builder.
  * Every game comes from Scott's own program: Skills Tracker v2, Short Game System v1 (Dec 10),
  * Parker McLachlin (technique), Phil Kenyon (putting), the Titleist program (swing).
  * No new swing drills: the one-program rule holds until the Jan 9-16 reassessment.
@@ -80,6 +80,122 @@
       unit: 'in the corridor, of 10', up: true, targets: [5, 8, 9], src: 'Program tee gate' },
   ];
 
+
+  // Tap-for-detail content and where each game fits in the week.
+  // slot: green = putting/chipping green (Mon big green, Thu after PT, Sat) · sgrange = range bunker and rough area (Wed)
+  //       swing = Tue/Wed swing sessions · home = Rapsodo, Stack or home putting
+  const DETAIL = {
+    line: { slot: 'sgrange',
+      setup: 'Practice bunker, flat lie. Draw a straight line in the sand with the club, at right angles to your target. 58 degree wedge.',
+      steps: ['Set up with the line in the middle of your stance.', 'Firm or wet sand: shaft leaning forward. Soft sand: shaft upright and face open.', 'Make 10 swings with no ball. The club should enter the sand just behind the line, every time.', 'Then set 5 balls on the line, one at a time, and hit each one out with the same swing. Full finish.'],
+      score: 'Count the 5 balls that get out of the bunker on the first try.',
+      why: 'Bunkers are your biggest leak. Most bunker disasters come from the club entering the sand in the wrong place. This grooves the entry point first.',
+      faults: ['Entering behind the line: ball stays in. Shift weight a little more to your front foot.', 'Hitting the line or the ball first: ball flies the green. Keep the shaft lean, do not scoop.', 'Stopping the swing at impact: always finish full.'] },
+    bunker8: { slot: 'sgrange',
+      setup: 'Range bunker with the target green and flag. 58 degree. 8 balls.',
+      steps: ['Ball 1-3: under the high lip. Getting out is the whole job; aim at the widest part of the green.', 'Ball 4-6: normal lie in the middle of the bunker.', 'Ball 7-8: from the back of the bunker, longer shot.', 'One ball at a time, new spot every ball, full routine every ball. Read the sand: firm = shaft forward, soft = shaft upright, face open.'],
+      score: 'Each ball: inside 2 paces of the flag = 2, on the green = 3, out but off the green = 4, still in the bunker = 5. Add up and subtract 16 (par) to get over par.',
+      why: 'Changing lie and distance every ball is what happens on the course. It builds the read-the-lie, pick-the-setup habit, not just one groove.',
+      faults: ['Same setup for every lie: check firm or soft before each ball.', 'Aiming at the flag under the high lip: the lie decides, not the flag.'] },
+    bunker5: { slot: 'sgrange',
+      setup: 'Practice bunker and one flag on the target green. 5 balls.',
+      steps: ['Full routine: read the lie, pick the setup, one rehearsal swing outside the bunker.', 'One ball, one try. A different lie each ball.', 'No re-hits.'],
+      score: 'Count the balls that finish inside 2 paces (about 6 ft) of the flag.',
+      why: 'Pressure version of the bunker work. Inside 6 feet is a makeable putt, so this is your up-and-down rate without needing to putt.',
+      faults: ['Rushing the routine because it is "just practice": the routine is the point.'] },
+    p20: { slot: 'green',
+      setup: 'Putting green, 5 to 6 holes. 1 ball (or 2). Tees to mark 6, 8 and 10 feet.',
+      steps: ['Pick a hole and a distance between 6 and 10 feet, with some break.', 'Full routine: read from below the hole, pick a start line, two practice strokes, putt.', 'Move to a new hole and a new distance after every putt. Never the same putt twice.', '20 putts.'],
+      score: 'Count the putts made, out of 20.',
+      why: 'Putts from 5 to 10 feet are your second-biggest leak. Changing the putt every time trains reading and speed together, the way it happens on the course.',
+      faults: ['Staying on one hole: it feels better but does not transfer.', 'Skipping the read: read every putt like it counts.'] },
+    gate6: { slot: 'home',
+      setup: 'Any flat putt of 6 feet, or a hole on the practice green. Two tees.',
+      steps: ['Pick your start line.', 'Push two tees into the ground about 1 foot in front of the ball, on that line, just wider than the ball.', 'Putt 10 balls at the hole through the gate.', 'Write down whether misses touched the left or the right tee.'],
+      score: 'Count the putts that roll through without touching a tee, holed or not, out of 10.',
+      why: 'Start line is the first job on short putts (Kenyon). If the ball does not start on line, nothing else matters.',
+      faults: ['Watching the ball off the face: hold your head still until the ball is through the gate.', 'Most misses on one side: that is your face angle; tell the Room.'] },
+    ladder: { slot: 'green',
+      setup: 'Putting green, one hole. Tees at 10, 20 and 30 feet.',
+      steps: ['3 balls from 10 feet, then 3 from 20, then 3 from 30.', 'Full routine on each putt.', 'After each putt, pace how far it finished from the hole.'],
+      score: 'Add up the finish distances in feet (holed = 0). Lower is better. On soft greens, a putt that finishes just short beats one that runs past.',
+      why: 'Lag putting stops three-putts. This trains distance control at the lengths you face most on approach.',
+      faults: ['Decelerating on long putts: make a longer stroke, same rhythm.'] },
+    g10: { slot: 'green',
+      setup: 'A quiet putting green. Five holes. Tees at 5, 10, 15 and 20 feet from each. Calibrate for 12 minutes first.',
+      steps: ['At each hole, putt once from 5, 10, 15 and 20 feet.', '20 putts in all.'],
+      score: 'Add up the feet of every putt you hole (a holed 15-footer = 15). Maximum 250.',
+      why: 'Your benchmark putting test, once a month. It shows whether the 5-10 ft work is paying off.',
+      faults: ['Testing on a busy green: wait for a quiet one, the score is only useful when conditions match.'] },
+    cold5: { slot: 'swing',
+      setup: 'First thing in a swing session, no warm-up balls. 7-iron. Towel 4 inches behind the ball. Alignment stick, launch monitor squared to it.',
+      steps: ['Do your Titleist body warm-up, but hit no balls.', 'Hit five 7-irons, full routine each.', 'Write down carry, direction from the line, smash factor and whether the towel was touched.'],
+      score: 'A good shot: carry 143-157, within 10 yards of the line, smash 1.32 or more, towel untouched. Count the good ones out of 5.',
+      why: 'On the course every first swing on a hole is cold, with no do-over. This measures that swing before warm-up balls flatter it. It is a test, not practice.',
+      faults: ['Hitting "just one" warm-up ball first: it is no longer a cold test.'] },
+    g03: { slot: 'swing',
+      setup: 'Range with flags at known yardages, or Rapsodo. Three clubs that cover your leak band.',
+      steps: ['Pick three targets inside the leak band (the app lists them).', 'Hit one ball to the first target, then switch club and target.', 'Full routine every ball. 15 balls.', 'Note where each miss finished: short, long, left or right.'],
+      score: 'Count the balls within 15 yards of their target, out of 15, and how many finished short.',
+      why: 'Your approach misses finish short 4 times out of 5. Changing club every ball, the way you play, shows whether the club you pick actually reaches.',
+      faults: ['Hitting several in a row with one club: switch every ball.'] },
+    crowp3: { slot: 'home',
+      setup: 'Rapsodo at home. Set targets at the yardages of Crow\'s par 3s.',
+      steps: ['One ball per hole, at that hole\'s yardage, full routine.', 'Play all of Crow\'s par 3s, then repeat.', '8 balls.'],
+      score: 'Average distance from the pin in feet. Lower is better.',
+      why: 'Long approaches into par 3s. This turns range work into the shots you actually face at Crow.',
+      faults: [] },
+    g05: { slot: 'home',
+      setup: 'Range or Stack at home. 48 and 56 degree wedges. Four targets between 50 and 110 yards.',
+      steps: ['Use your wedge matrix swing lengths (9, 10 and 11 o\'clock).', 'Hit 12 balls, rotating through the four targets.', 'Pick the club and swing length before each ball.'],
+      score: 'Count balls within 10 yards of the target, out of 12.',
+      why: 'Partial wedges are a guess until each swing length has a number. This tests those numbers.',
+      faults: ['Changing speed instead of swing length: keep the rhythm the same.'] },
+    tenhole: { slot: 'green',
+      setup: 'Short-game green. 1 ball, putter and wedges.',
+      steps: ['Drop the ball within 3 paces of the green: fringe or light rough. Use slopes for uphill and downhill.', 'Chip or putt, then hole out.', 'Move to a new spot every hole. 10 holes.'],
+      score: 'Total strokes minus 20 (par 2 each). Mid-handicaps finish 7-9 over, single digits 4-6 over.',
+      why: 'A published test with handicap benchmarks for the up-and-downs that decide your score.',
+      faults: ['Always picking the same club: use the lie table on your card.'] },
+    par18: { slot: 'green',
+      setup: 'Short-game green where you can chip. 1 ball.',
+      steps: ['3 easy holes: putter from the fringe.', '3 medium holes: chip from light rough. Toss a ball underhand first to see the flight and roll you need.', '3 hard holes: 20 to 40 yards from rough, 56 or 58 by the lie table.', 'One ball per hole, hole out every time.'],
+      score: 'Total strokes for 9 holes. Par is 18. Your baseline is 20.',
+      why: 'A full mix of short-game shots with a score, so you can see progress over weeks.',
+      faults: ['Wedges chunked short from rough (your Sept pattern): let the bounce glide, shallow swing.'] },
+    rough8: { slot: 'sgrange',
+      setup: 'Range rough near the target green. 8 balls, 56 and 58.',
+      steps: ['Drop the balls, do not place them.', '4 sitting down: 58, face open, steeper swing, splash through like a bunker shot, full finish.', '4 sitting up: 56, shallow swing, let the bounce glide.', 'Mix distances from 15 to 50 yards. Par-2 scale, one ball at a time.'],
+      score: 'Inside 2 paces = 2, on the green = 3, off = 4. Add up and subtract 16 for over par.',
+      why: 'Rough lies are most of your missed-green shots. Reading sitting-down from sitting-up picks the right technique.',
+      faults: ['Sitting down but using the glide swing: ball comes out dead. Splash it.'] },
+    long5: { slot: 'green',
+      setup: 'Short-game green with rough 25 to 50 yards out. 5 balls.',
+      steps: ['One ball at a time from 25 to 50 yards in the rough.', 'Full routine, then hole out.'],
+      score: 'Count the up and downs, out of 5. One is about your level today; two is 10-handicap level.',
+      why: 'The 25-50 yard pitch is the weakest distance for every handicap. Holing out adds pressure.',
+      faults: [] },
+    ladder56: { slot: 'green',
+      setup: '56 degree. Targets (towels or tees) as landing spots at 20, 30 and 40 yards.',
+      steps: ['Pick a landing spot first, then hit to it.', '3 balls each at 20, 30 and 40 yards.', 'Pace from the landing spot to where each ball landed.'],
+      score: 'Count balls landing within 2 paces of the spot, out of 9.',
+      why: 'Parker\'s charting: once you know your landing distances, every pitch is a number, not a guess.',
+      faults: ['Watching where it rolled instead of where it landed.'] },
+    holeout: { slot: 'green',
+      setup: 'Any green, a simple chip from just off the edge.',
+      steps: ['Full routine every time.', 'Keep chipping from the same spot until one goes in.'],
+      score: 'Number of attempts it took. Baseline 12.',
+      why: 'Ends every short-game session with focus and a reason to care about each chip.',
+      faults: [] },
+    g01: { slot: 'swing',
+      setup: 'Range with radar. Pick two markers 30 yards apart as a corridor.',
+      steps: ['10 drivers, full routine each.', 'Aim at the middle of the corridor.'],
+      score: 'Count drives finishing inside the corridor, out of 10.',
+      why: 'Tee trouble costs about half a stroke a round. This is the tee gate.',
+      faults: ['Aiming at one edge of the corridor to play a miss: aim at the middle.'] },
+  };
+  GAMES.forEach(g => Object.assign(g, DETAIL[g.id] || {}));
+
   // Course rules switched on by what the data shows. Each returns text or null.
   const RULES = [
     l => (l.area === 'Approach' && l.miss.total >= 8 && l.miss.short / l.miss.total >= 0.6)
@@ -115,7 +231,7 @@
   function buildPlan(ranked, log, opts) {
     const o = Object.assign({ minutes: 150, today: new Date().toISOString().slice(0, 10), top: 3, floor: 0.15 }, opts || {});
     const drillable = ranked.leaks.filter(l => l.cost < -0.15 && GAMES.some(g => g.leaks.includes(l.id)));
-    const top = drillable.slice(0, o.top);
+    const top = o.topIds ? o.topIds.map(id => ranked.leaks.find(l => l.id === id)).filter(Boolean) : drillable.slice(0, o.top);
     const totalCost = top.reduce((a, l) => a - l.cost, 0) || 1;
     const items = top.map(l => {
       const share = (-l.cost) / totalCost;
@@ -138,7 +254,45 @@
     return { items, rules, puttingFloor: Math.round(o.minutes * o.floor / 5) * 5, notDrilled: ranked.leaks.filter(l => l.cost < -0.15 && !GAMES.some(g => g.leaks.includes(l.id))) };
   }
 
-  const api = { GAMES, RULES, levelFor, buildPlan };
+
+  // The fixed week from Golf Body Program v2 (Dec 14) and Short Game System v1 (Dec 10).
+  // Practice blocks (slot set) get filled with games for the top leaks.
+  const WEEK = [
+    { day: 'Mon', fixed: ['Titleist body session 1', 'Strength A at the gym (40 min)'], blocks: [{ slot: 'green', min: 60, hardCap: 30, label: 'Short game at Crow (big green, course closed)' }] },
+    { day: 'Tue', fixed: ['Titleist body session 2', 'Swing session 1: cold-start five, then the Titleist drills (40 balls)'], blocks: [{ slot: 'swing', min: 5, label: 'Scored in the swing session' }, { slot: 'home', min: 10, label: 'Home, 10 min' }] },
+    { day: 'Wed', fixed: ['Titleist body session 3', 'Swing session 2 (40 balls), then Strength B (40 min)', 'Playing nine? Play instead; swing session 2 moves to Saturday at 30 balls'], blocks: [{ slot: 'sgrange', min: 45, hardCap: 30, label: 'Range bunker and rough area' }] },
+    { day: 'Thu', fixed: ['Titleist body session 4 before PT', 'PT visit; nothing physical after'], blocks: [{ slot: 'green', min: 25, hardCap: 0, label: 'Putting and chipping only, after PT' }] },
+    { day: 'Fri', fixed: ['Elbow warm-up, then 18 holes walked (Shot Scope on)'], blocks: [] },
+    { day: 'Sat', fixed: ['Rest, compression boots. No full swings'], blocks: [{ slot: 'green', min: 25, hardCap: 15, label: 'Short game or putting' }] },
+    { day: 'Sun', fixed: ['Weigh-in and waist', '18 holes walked', 'Sunday review'], blocks: [] },
+  ];
+  const PART_ORDER = { Build: 0, Play: 1, Test: 2, Pressure: 3 };
+
+  function buildWeek(plan, log, today) {
+    const pool = [];
+    const t = today ? Date.parse(today) : Date.now();
+    const recentTest = id => (log || []).some(e => e.game === id && t - Date.parse(e.date) < 28 * 864e5);
+    plan.items.forEach((it, rank) => it.games.filter(g => !g.locked).forEach(g => pool.push(Object.assign({ rank, leakName: it.leak.name, leakId: it.leak.id }, g))));
+    const used = {}; // times each game is used this week
+    const days = WEEK.map(d => ({ day: d.day, fixed: d.fixed, blocks: d.blocks.map(b => {
+      let left = b.min, hard = 0; const games = [];
+      const fits = g => g.slot === b.slot && !(g.part === 'Test' && g.id !== 'cold5' && (used[g.id] || recentTest(g.id))) && g.min <= left && (b.hardCap == null || hard + (g.hard || 0) <= b.hardCap);
+      // Pass 1: one game per top leak, in leak order. Pass 2: fill remaining time, least-used first.
+      [0, 1, 2].forEach(r => { const g = pool.filter(x => x.rank === r && fits(x) && !games.includes(x)).sort((a, c) => (used[a.id] || 0) - (used[c.id] || 0) || PART_ORDER[a.part] - PART_ORDER[c.part])[0]; if (g) { games.push(g); left -= g.min; hard += g.hard || 0; used[g.id] = (used[g.id] || 0) + 1; } });
+      let g;
+      while ((g = pool.filter(x => fits(x) && !games.includes(x)).sort((a, c) => (used[a.id] || 0) - (used[c.id] || 0) || a.rank - c.rank)[0])) { games.push(g); left -= g.min; hard += g.hard || 0; used[g.id] = (used[g.id] || 0) + 1; }
+      // Green sessions end with the hole-out finisher when there is time and a short-game leak is in the top 3.
+      const ho = GAMES.find(x => x.id === 'holeout');
+      if (b.slot === 'green' && left >= ho.min && plan.items.some(it => it.leak.area === 'Short game') && !games.some(x => x.id === 'holeout')) { games.push(Object.assign({ leakName: 'Finisher' }, ho)); left -= ho.min; }
+      // Putting floor: any green block with nothing scheduled gets 20 putts.
+      if (b.slot === 'green' && !games.length) { const p = GAMES.find(x => x.id === 'p20'); games.push(Object.assign({ leakName: 'Putting floor' }, p)); left -= p.min; }
+      games.sort((a, c) => PART_ORDER[a.part] - PART_ORDER[c.part]);
+      return Object.assign({}, b, { games, spare: left, hardShots: hard });
+    }) }));
+    return days;
+  }
+
+  const api = { GAMES, RULES, WEEK, levelFor, buildPlan, buildWeek };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CrowDrills = api;
 })(typeof window !== 'undefined' ? window : this);
