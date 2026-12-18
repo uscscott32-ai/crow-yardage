@@ -9,6 +9,7 @@ GPS yardage web app for Crow Canyon CC: front/middle/back, plays-like (weather +
 Weather: Open-Meteo. Course data: OpenStreetMap (ODbL). Elevation: USGS 3DEP.
 
 ### Scorecard and round notes
+- Opens on a front page (start or resume round, yardages only, settings, scoring average per 18 holes, recent rounds). A running round opens straight to the course.
 - Score screen opens on the first unscored hole in playing order and pops up by itself when you reach the next tee. Pad runs to quadruple bogey (More for higher).
 - Start on any hole (shotgun). Recent rounds open to the full card and can be edited or deleted.
 - Wind compass next to the club box: arrow shows where the wind blows, turned to the way the phone faces (tap once to allow the compass).
