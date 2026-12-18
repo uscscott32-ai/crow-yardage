@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Practice">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png?v=2">
+<title>Crow Practice</title>
+<style>
+:root{--bg:#0d1f17;--card:#143024;--ink:#eef3ee;--mute:#a9bcb0;--y:#f2c230;--line:#24483a;--bad:#e2725b;--good:#6cc08b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 76px)}
+h1{font-size:22px;margin:12px 0 2px}h2{font-size:17px;margin:18px 0 6px}
+.sub{color:var(--mute);font-size:14px}
+.card{background:var(--card);border-radius:14px;padding:12px;margin:8px 0}
+.leak{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center}
+.leak .rk{font-weight:800;color:var(--y);font-size:18px;text-align:center}
+.leak .nm{font-weight:600}.leak .nt{color:var(--mute);font-size:13px}
+.leak .v{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
+.bar{position:relative;height:10px;background:#0b1a13;border-radius:5px;margin-top:6px;grid-column:2/4}
+.bar i{position:absolute;top:0;bottom:0;border-radius:5px}
+.bar .zero{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--mute)}
+.bar .rng{position:absolute;top:4px;height:2px;background:var(--ink);opacity:.7}
+.top3{outline:2px solid var(--y)}
+.neg{color:var(--bad)}.pos{color:var(--good)}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#0a1812;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{background:none;border:0;color:var(--mute);font:inherit;font-size:14px;padding:14px 0}
+.tabs button.on{color:var(--y);font-weight:700}
+button.b{font:inherit;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button.y{background:var(--y);color:#10231a;font-weight:700;border:0}
+input,select{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+label{display:block;margin:10px 0 4px;color:var(--mute);font-size:14px}
+.game{border-top:1px solid var(--line);padding:10px 0}
+.game:first-of-type{border-top:0}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:10px;background:#0b1a13;color:var(--mute);margin-right:6px}
+.lv{color:var(--y);font-weight:700}
+.rule{padding:8px 0;border-top:1px solid var(--line)}.rule:first-child{border-top:0}
+.hidden{display:none}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
+.msg{color:var(--y);font-size:14px;margin-top:6px}
+</style></head>
+<body>
+<div id="v-leaks">
+  <h1>Your leaks</h1>
+  <div class="sub" id="leakSub">Strokes lost per 18 holes against a 10-handicap.</div>
+  <div id="areas" class="card"></div>
+  <div id="leakList"></div>
+  <p class="sub">Each bar is strokes per 18 against Shot Scope's 10-handicap benchmark (red = losing). The thin line is the likely range (80%). Leaks marked = are too close to call against the one above. Leaks with few shots are pulled toward zero.</p>
+</div>
+
+<div id="v-plan" class="hidden">
+  <h1>This week</h1>
+  <div class="sub" id="planSub"></div>
+  <div id="plan"></div>
+  <h2>On the course</h2>
+  <div class="card" id="rules"></div>
+</div>
+
+<div id="v-log" class="hidden">
+  <h1>Log a game</h1>
+  <div class="card">
+    <label for="lgGame">Game</label><select id="lgGame"></select>
+    <div class="sub" id="lgHow" style="margin-top:6px"></div>
+    <label for="lgScore" id="lgUnit">Score</label><input id="lgScore" type="number" inputmode="decimal" step="any">
+    <label for="lgDate">Date</label><input id="lgDate" type="date">
+    <div style="margin-top:12px"><button class="b y" id="lgSave">Save</button></div>
+    <div class="msg" id="lgMsg"></div>
+  </div>
+  <h2>History</h2>
+  <div class="card"><table id="lgTable"></table></div>
+</div>
+
+<div id="v-setup" class="hidden">
+  <h1>Setup</h1>
+  <div class="card">
+    <div class="sub">Rounds load from your private data repo. Paste a GitHub key that can read and write only that repo. It stays on this phone.</div>
+    <label for="stRepo">Data repo</label><input id="stRepo" placeholder="uscscott32-ai/crow-practice-data">
+    <label for="stTok">GitHub key</label><input id="stTok" type="password" placeholder="github_pat_...">
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="b y" id="stSave">Save and load</button><button class="b" id="stFile">Load a scraper file instead</button></div>
+    <input type="file" id="fileIn" accept=".json,application/json" class="hidden">
+    <div class="msg" id="stMsg"></div>
+  </div>
+  <div class="card">
+    <label for="stN">Rounds to rank on</label><select id="stN"><option>5</option><option selected>10</option><option>15</option><option>20</option></select>
+    <label for="stMin">Practice minutes a week (short game and putting)</label><input id="stMin" type="number" value="150">
+  </div>
+  <div class="sub" id="ver"></div>
+</div>
+
+<nav class="tabs"><button data-v="leaks" class="on">Leaks</button><button data-v="plan">This week</button><button data-v="log">Log</button><button data-v="setup">Setup</button></nav>
+
+<script src="engine.js?v=3"></script>
+<script src="drills.js?v=3"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const LS = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('cp_' + k)) ?? d; } catch (e) { return d; } }, set: (k, v) => localStorage.setItem('cp_' + k, JSON.stringify(v)) };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = v => (v > 0 ? '+' : '') + v.toFixed(2);
+let DATA = LS.get('slim', null), LOG = LS.get('log', []), RANK = null;
+
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['leaks', 'plan', 'log', 'setup'].forEach(v => $('v-' + v).classList.toggle('hidden', v !== b.dataset.v));
+  window.scrollTo(0, 0);
+}));
+
+// ---------- GitHub data repo ----------
+function cfg() { return { repo: LS.get('repo', 'uscscott32-ai/crow-practice-data'), tok: LS.get('tok', '') }; }
+async function gh(path, opts) {
+  const c = cfg();
+  const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${path}`, Object.assign({ headers: { Authorization: 'Bearer ' + c.tok, Accept: 'application/vnd.github+json' }, cache: 'no-store' }, opts || {}));
+  if (!r.ok && r.status !== 404) throw new Error('GitHub ' + r.status);
+  return r.status === 404 ? null : r.json();
+}
+const b64 = s => btoa(unescape(encodeURIComponent(s)));
+const unb64 = s => decodeURIComponent(escape(atob(s.replace(/\n/g, ''))));
+async function getRaw(path) {
+  const c = cfg();
+  const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${path}`, { headers: { Authorization: 'Bearer ' + c.tok, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('GitHub ' + r.status);
+  return r.json();
+}
+async function pull() {
+  if (!cfg().tok) return;
+  try {
+    const s = await getRaw('data/slim.json');
+    if (s && s.rounds) { DATA = s; LS.set('slim', s); }
+    const l = await getRaw('data/log.json');
+    if (Array.isArray(l)) { LOG = mergeLog(LOG, l); LS.set('log', LOG); }
+    $('stMsg').textContent = 'Loaded ' + (DATA ? DATA.rounds.length : 0) + ' rounds.';
+  } catch (e) { $('stMsg').textContent = 'Could not load from GitHub (' + e.message + '). Showing the last saved copy.'; }
+  render();
+}
+function mergeLog(a, b) { const m = new Map(); [...a, ...b].forEach(e => m.set(e.t, e)); return [...m.values()].sort((x, y) => x.t - y.t); }
+async function pushLog() {
+  if (!cfg().tok) return 'Saved on this phone only (no GitHub key).';
+  try {
+    const cur = await gh('data/log.json');
+    let remote = [];
+    if (cur && cur.content) remote = JSON.parse(unb64(cur.content));
+    LOG = mergeLog(LOG, remote); LS.set('log', LOG);
+    await gh('data/log.json', { method: 'PUT', body: JSON.stringify({ message: 'Practice log', content: b64(JSON.stringify(LOG, null, 1)), sha: cur ? cur.sha : undefined }) });
+    return 'Saved.';
+  } catch (e) { return 'Saved on this phone; GitHub save failed (' + e.message + ').'; }
+}
+
+// ---------- Render ----------
+function render() {
+  if (!DATA || !DATA.rounds || !DATA.rounds.length) {
+    $('leakSub').textContent = 'No rounds yet. Open Setup to connect your data.';
+    $('leakList').innerHTML = ''; $('areas').innerHTML = ''; $('plan').innerHTML = ''; $('rules').innerHTML = '';
+    renderLog(); return;
+  }
+  RANK = CrowEngine.rank(DATA, { n: +LS.get('n', 10) });
+  const rs = RANK.rounds, holes = rs.reduce((a, r) => a + r.holes, 0);
+  $('leakSub').textContent = `Strokes lost per 18 holes against a 10-handicap. Last ${rs.length} rounds (${holes} holes), ${rs[rs.length - 1].date} to ${rs[0].date}; the newest 5 count double.`;
+  const at = RANK.areaTotals;
+  $('areas').innerHTML = `<div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px">` +
+    ['Tee', 'Approach', 'Short game', 'Putting'].map(a => `<div><div class="sub">${a}</div><div class="${at[a] < 0 ? 'neg' : 'pos'}" style="font-weight:700;font-size:18px">${fmt(at[a])}</div></div>`).join('') +
+    `</div><div class="sub" style="text-align:center;margin-top:6px">Total ${fmt(RANK.total)} strokes per 18 against a 10-handicap</div>`;
+  const span = Math.max(1.5, ...RANK.leaks.map(l => Math.max(Math.abs(l.lo ?? 0), Math.abs(l.hi ?? 0), Math.abs(l.cost))));
+  const X = v => 50 + v / span * 50;
+  $('leakList').innerHTML = RANK.leaks.map((l, i) => {
+    const w = Math.abs(X(l.cost) - 50), left = l.cost < 0 ? X(l.cost) : 50;
+    const miss = l.miss && l.miss.total >= 5 ? ` · misses: ${l.miss.short} short, ${l.miss.long} long, ${l.miss.left} left, ${l.miss.right} right` : '';
+    return `<div class="card leak ${i < 3 && l.cost < -0.15 ? 'top3' : ''}"><div class="rk">${l.rank}${l.tiedWithAbove ? '=' : ''}</div>
+      <div><div class="nm">${esc(l.name)}</div><div class="nt">${l.shotsPer18.toFixed(1)} shots a round · ${l.n} shots${miss}</div></div>
+      <div class="v ${l.cost < 0 ? 'neg' : 'pos'}">${fmt(l.cost)}</div>
+      <div class="bar"><i style="left:${left}%;width:${w}%;background:${l.cost < 0 ? 'var(--bad)' : 'var(--good)'}"></i><span class="zero" style="left:50%"></span>${l.lo != null ? `<span class="rng" style="left:${X(l.lo)}%;width:${X(l.hi) - X(l.lo)}%"></span>` : ''}</div></div>`;
+  }).join('');
+  renderPlan(); renderLog();
+}
+
+function renderPlan() {
+  const p = CrowDrills.buildPlan(RANK, LOG, { minutes: +LS.get('min', 150), today: new Date().toISOString().slice(0, 10) });
+  $('planSub').textContent = `Your top ${p.items.length} leaks get the practice time, in proportion to what they cost. Putting keeps ${p.puttingFloor} minutes a week whatever the ranking. Swing sessions stay on the Titleist program.`;
+  $('plan').innerHTML = p.items.map((it, i) => `<div class="card ${i === 0 ? 'top3' : ''}">
+    <div style="display:flex;justify-content:space-between;gap:8px"><b>${i + 1}. ${esc(it.leak.name)}</b><span class="neg" style="font-weight:700">${fmt(it.leak.cost)}</span></div>
+    <div class="sub">${it.minutes} minutes this week (${Math.round(it.share * 100)}% of practice time)</div>
+    ${it.games.map(g => `<div class="game"><span class="tag">${g.part}</span><b>${esc(g.name)}</b>${g.locked ? ' <span class="tag">from ' + g.after + '</span>' : ''}
+      <div class="sub">${esc(g.how)}</div>
+      <div style="margin-top:4px;font-size:14px"><span class="lv">Level ${g.level}</span> · target ${g.target == null ? 'your first score sets it' : g.target + ' ' + esc(g.unit)}${g.best != null ? ' · best ' + g.best : ''}${g.n ? ' · ' + g.n + ' logged' : ''} · ${g.min} min${g.hard ? ' · ' + g.hard + ' hard shots' : ''}</div>
+      <div class="sub" style="font-size:12px">${esc(g.where)} · ${esc(g.src)}</div></div>`).join('')}
+  </div>`).join('') + `<div class="sub">Load rules: at most 30 hard short-game shots a session, 40 full swings a day, nothing after PT or the day before a round.</div>`;
+  $('rules').innerHTML = p.rules.length ? p.rules.map(r => `<div class="rule">${esc(r)}</div>`).join('') : '<div class="sub">No course rules triggered.</div>';
+}
+
+function renderLog() {
+  const sel = $('lgGame');
+  if (!sel.options.length) {
+    CrowDrills.GAMES.forEach(g => { const o = document.createElement('option'); o.value = g.id; o.textContent = g.name; sel.appendChild(o); });
+    sel.addEventListener('change', showGame); showGame();
+    $('lgDate').value = new Date().toISOString().slice(0, 10);
+  }
+  const names = Object.fromEntries(CrowDrills.GAMES.map(g => [g.id, g.name]));
+  $('lgTable').innerHTML = '<tr><th>Date</th><th>Game</th><th>Score</th></tr>' + LOG.slice().reverse().slice(0, 40).map(e => `<tr><td>${esc(e.date)}</td><td>${esc(names[e.game] || e.game)}</td><td>${esc(e.score)}</td></tr>`).join('');
+}
+function showGame() {
+  const g = CrowDrills.GAMES.find(x => x.id === $('lgGame').value);
+  const lv = CrowDrills.levelFor(g, LOG);
+  $('lgHow').textContent = g.how + (lv.target != null ? ` Level ${lv.level} target: ${lv.target}.` : '');
+  $('lgUnit').textContent = 'Score (' + g.unit + ')';
+}
+$('lgSave').addEventListener('click', async () => {
+  const v = parseFloat($('lgScore').value);
+  if (Number.isNaN(v)) { $('lgMsg').textContent = 'Enter a score.'; return; }
+  const g = CrowDrills.GAMES.find(x => x.id === $('lgGame').value);
+  const before = CrowDrills.levelFor(g, LOG).level;
+  LOG.push({ t: Date.now(), date: $('lgDate').value, game: g.id, score: v }); LS.set('log', LOG);
+  const after = CrowDrills.levelFor(g, LOG).level;
+  $('lgScore').value = '';
+  $('lgMsg').textContent = 'Saving...';
+  const m = await pushLog();
+  $('lgMsg').textContent = m + (after > before ? ` Up to level ${after}.` : after < before ? ` Back to level ${after}.` : '');
+  render();
+});
+
+// ---------- Setup ----------
+$('stRepo').value = cfg().repo; $('stTok').value = cfg().tok;
+$('stN').value = String(LS.get('n', 10)); $('stMin').value = LS.get('min', 150);
+$('stN').addEventListener('change', () => { LS.set('n', +$('stN').value); render(); });
+$('stMin').addEventListener('change', () => { LS.set('min', +$('stMin').value || 150); render(); });
+$('stSave').addEventListener('click', () => { LS.set('repo', $('stRepo').value.trim() || 'uscscott32-ai/crow-practice-data'); LS.set('tok', $('stTok').value.trim()); $('stMsg').textContent = 'Loading...'; pull(); });
+$('stFile').addEventListener('click', () => $('fileIn').click());
+$('fileIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('stMsg').textContent = 'Reading ' + f.name + '...';
+  try {
+    const j = JSON.parse(await f.text());
+    const s = j.kind === 'crow-practice-slim' ? j : CrowEngine.slim(j);
+    if (!s.rounds.length) throw new Error('no rounds with shot-by-shot strokes gained');
+    DATA = s; LS.set('slim', s);
+    $('stMsg').textContent = `Loaded ${s.rounds.length} rounds from the file.`;
+    render();
+  } catch (err) { $('stMsg').textContent = 'Could not read that file: ' + err.message; }
+});
+fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => { $('ver').textContent = 'Version ' + t.trim(); }).catch(() => {});
+
+render(); pull();
+</script>
+</body></html>
