@@ -15,16 +15,16 @@
     { id: 'bunker8', name: 'Bunker 8', leaks: ['S5'], part: 'Play', where: 'Bunker', min: 12, balls: 8, hard: 8,
       how: 'One ball at a time, new spot every ball: 3 under the high lip, 3 normal, 2 from the back. Par-2 scale: inside 2 paces = 2, on the green = 3, off the green = 4, still in = 5.',
       unit: 'over par', up: false, targets: [10, 8, 6], src: 'Short Game System, Session R; GolfWRX bunker data (low confidence)' },
-    { id: 'bunker-holeout', name: 'Bunker up-and-down five', leaks: ['S5'], part: 'Pressure', where: 'Practice bunker by a green', min: 8, balls: 5, hard: 5,
-      how: 'Five balls from the greenside bunker, play each one out and hole out. Different lie each ball.',
-      unit: 'up and downs, of 5', up: true, targets: [1, 1, 2], src: 'Shot Scope sand saves: 10-handicap 20%, 5-handicap 23%' },
+    { id: 'bunker5', name: 'Bunker five to a flag', leaks: ['S5'], part: 'Pressure', where: 'Practice bunker', min: 8, balls: 5, hard: 5,
+      how: 'Five balls from the practice bunker to one flag, full routine, a different lie each ball. No putting: count the balls that finish inside 2 paces (about 6 ft) of the flag. One try per ball.',
+      unit: 'inside 2 paces, of 5', up: true, targets: [null, null, null], src: 'Short Game System scale; sets its own targets from your first score' },
 
     // Putting 5-10 ft (P2) and 10-20 ft (P3)
     { id: 'p20', name: '20 putts, 6-10 ft', leaks: ['P2'], part: 'Play', where: 'Putting green', min: 10, balls: 20, hard: 0,
       how: 'Move after every putt: new hole, new break, 6 to 10 feet. Full routine every putt.',
       unit: 'made, of 20', up: true, targets: [12, 14, 16], src: 'Short Game System, Session S; Kenyon' },
     { id: 'gate6', name: 'G08 Gate 6 ft', leaks: ['P2', 'P1'], part: 'Build', where: 'Putting green or home', min: 6, balls: 10, hard: 0,
-      how: '10 putts through a tee gate from 6 feet. Note the miss side.',
+      how: 'Putt to a hole from 6 feet. Push two tees in the ground about 1 foot in front of the ball, on your start line, just wider than the ball. 10 putts: count the ones that roll through the gate without touching a tee (holed or not). Note the miss side.',
       unit: 'through the gate, of 10', up: true, targets: [null, null, null], src: 'Skills Tracker G08; Kenyon start line' },
     { id: 'ladder', name: 'G09 Ladder putts', leaks: ['P3', 'P4'], part: 'Play', where: 'Putting green', min: 10, balls: 9, hard: 0,
       how: '3 balls each from 10, 20 and 30 feet. Score the finish distance; on soft greens the ball should finish short of the hole, not past.',
@@ -38,7 +38,12 @@
       how: 'Five 7-irons, no warm-up balls, towel 4 inches behind. A good one: carry 143-157, within 10 yds of the line, smash 1.32+, towel untouched.',
       unit: 'good shots, of 5', up: true, targets: [2, 4, 5], src: 'Titleist program checkpoint' },
     { id: 'g03', name: 'G03 Iron transfer', leaks: ['A3', 'A4', 'A5'], part: 'Play', where: 'Range with targets', min: 12, balls: 15, hard: 0, swings: 15, after: '2027-01-16',
-      how: '15 balls, change club every ball, one target, full routine. Count balls within 15 yds of the target.',
+      how: '15 balls in your leak\'s distance band, changing club and target every ball, full routine. Count balls within 15 yds of the target, and note how many finish short.',
+      howFor: {
+        A3: '15 balls between 125 and 150 yds. Rotate three targets: about 125 (PW), 135 (9-iron) and 145 (8-iron), a new club and target every ball, full routine. Count balls within 15 yds of the target, and note how many finish short.',
+        A4: '15 balls between 150 and 175 yds. Rotate three targets: about 155 (7-iron), 165 (6-iron) and 175 (5-iron), a new club and target every ball, full routine. Count balls within 15 yds, and note how many finish short.',
+        A5: '15 balls beyond 175 yds. Rotate targets at about 180 (5-iron), 190 (7-wood) and 200 (5-wood), a new club and target every ball, full routine. Count balls within 15 yds, and note how many finish short.',
+      },
       unit: 'within 15 yds, of 15', up: true, targets: [null, null, null], src: 'Skills Tracker G03' },
     { id: 'crowp3', name: 'Crow par 3s', leaks: ['A4', 'A5'], part: 'Pressure', where: 'Rapsodo at home', min: 10, balls: 8, hard: 0, swings: 8, after: '2027-01-16',
       how: 'Rapsodo closest to the pin at the yardages of Crow\'s par 3s, one ball each, full routine. Score the average distance from the pin.',
@@ -116,7 +121,7 @@
       const share = (-l.cost) / totalCost;
       const games = GAMES.filter(g => g.leaks.includes(l.id)).map(g => {
         const lock = g.after && o.today < g.after;
-        return Object.assign({ locked: !!lock }, g, levelFor(g, log));
+        return Object.assign({ locked: !!lock }, g, levelFor(g, log), { how: (g.howFor && g.howFor[l.id]) || g.how });
       });
       return { leak: l, share, minutes: Math.round(share * o.minutes * (1 - o.floor) / 5) * 5, games };
     });
