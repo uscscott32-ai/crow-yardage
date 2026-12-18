@@ -90,8 +90,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;t
 
 <nav class="tabs"><button data-v="leaks" class="on">Leaks</button><button data-v="plan">This week</button><button data-v="log">Log</button><button data-v="setup">Setup</button></nav>
 
-<script src="engine.js?v=3"></script>
-<script src="drills.js?v=3"></script>
+<script src="engine.js?v=4"></script>
+<script src="drills.js?v=4"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -116,24 +116,44 @@ async function gh(path, opts) {
 }
 const b64 = s => btoa(unescape(encodeURIComponent(s)));
 const unb64 = s => decodeURIComponent(escape(atob(s.replace(/\n/g, ''))));
+// Reads a JSON file from the data repo. 20-second timeout so a stalled request shows an error instead of hanging.
 async function getRaw(path) {
   const c = cfg();
-  const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${path}`, { headers: { Authorization: 'Bearer ' + c.tok, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+  const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20000);
+  let r;
+  try {
+    r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${path}?t=${Date.now()}`, { headers: { Authorization: 'Bearer ' + c.tok, Accept: 'application/vnd.github+json' }, signal: ctl.signal });
+  } catch (e) { throw new Error(e.name === 'AbortError' ? 'no answer from GitHub after 20 seconds' : 'network error: ' + e.message); }
+  finally { clearTimeout(timer); }
   if (r.status === 404) return null;
-  if (!r.ok) throw new Error('GitHub ' + r.status);
-  return r.json();
+  if (r.status === 401) throw new Error('GitHub refused the key (401). Check it was pasted whole and has not expired.');
+  if (r.status === 403) throw new Error('the key cannot read ' + c.repo + ' (403). Give it Contents access to that repo.');
+  if (!r.ok) throw new Error('GitHub answered ' + r.status);
+  const meta = await r.json();
+  if (meta.content && meta.encoding === 'base64') return JSON.parse(unb64(meta.content));
+  if (meta.download_url) { const d = await fetch(meta.download_url); if (!d.ok) throw new Error('download ' + d.status); return d.json(); }
+  if (meta.git_url) { // files over 1 MB: fetch the blob
+    const g = await fetch(meta.git_url, { headers: { Authorization: 'Bearer ' + c.tok, Accept: 'application/vnd.github.raw' } });
+    if (!g.ok) throw new Error('blob ' + g.status); return JSON.parse(await g.text());
+  }
+  throw new Error('unexpected answer from GitHub');
 }
 async function pull() {
   if (!cfg().tok) return;
   try {
+    $('stMsg').textContent = 'Asking GitHub for your rounds...';
     const s = await getRaw('data/slim.json');
-    if (s && s.rounds) { DATA = s; LS.set('slim', s); }
+    if (!s) throw new Error('data/slim.json was not found in ' + cfg().repo + ' (wrong repo name, or the key cannot see it)');
+    if (s.rounds) { DATA = s; try { LS.set('slim', s); } catch (e) { /* phone storage full: keep in memory */ } }
+    $('stMsg').textContent = 'Got ' + DATA.rounds.length + ' rounds. Reading practice log...';
     const l = await getRaw('data/log.json');
     if (Array.isArray(l)) { LOG = mergeLog(LOG, l); LS.set('log', LOG); }
-    $('stMsg').textContent = 'Loaded ' + (DATA ? DATA.rounds.length : 0) + ' rounds.';
-  } catch (e) { $('stMsg').textContent = 'Could not load from GitHub (' + e.message + '). Showing the last saved copy.'; }
-  render();
+    render();
+    $('stMsg').textContent = 'Loaded ' + DATA.rounds.length + ' rounds (newest ' + DATA.rounds[0].date + ').';
+  } catch (e) { $('stMsg').textContent = 'Could not load: ' + e.message; try { render(); } catch (e2) { $('stMsg').textContent += ' / display error: ' + e2.message; } }
 }
+window.addEventListener('error', e => { const m = $('stMsg'); if (m) m.textContent = 'App error: ' + e.message; });
+window.addEventListener('unhandledrejection', e => { const m = $('stMsg'); if (m) m.textContent = 'App error: ' + (e.reason && e.reason.message || e.reason); });
 function mergeLog(a, b) { const m = new Map(); [...a, ...b].forEach(e => m.set(e.t, e)); return [...m.values()].sort((x, y) => x.t - y.t); }
 async function pushLog() {
   if (!cfg().tok) return 'Saved on this phone only (no GitHub key).';
@@ -224,6 +244,7 @@ $('stN').value = String(LS.get('n', 10)); $('stMin').value = LS.get('min', 150);
 $('stN').addEventListener('change', () => { LS.set('n', +$('stN').value); render(); });
 $('stMin').addEventListener('change', () => { LS.set('min', +$('stMin').value || 150); render(); });
 $('stSave').addEventListener('click', () => { LS.set('repo', $('stRepo').value.trim() || 'uscscott32-ai/crow-practice-data'); LS.set('tok', $('stTok').value.trim()); $('stMsg').textContent = 'Loading...'; pull(); });
+if (!cfg().tok) document.querySelector('nav button[data-v=setup]').click();
 $('stFile').addEventListener('click', () => $('fileIn').click());
 $('fileIn').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
