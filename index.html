@@ -65,12 +65,26 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .res{background:var(--y);color:#10231a;border-radius:14px;padding:12px;margin:10px 0}
 .res div{margin:2px 0}
 .prac{color:var(--y);font-size:13px}
+
+.sc{min-height:44px;padding:0 12px;font-weight:700;font-variant-numeric:tabular-nums}
+.sp .pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.sp .pad button{min-height:64px;font-size:26px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.sp .pad button small{font-size:11px;font-weight:500;color:var(--mute)}
+.sp .pad button.on{background:var(--y);color:#10231a}.sp .pad button.on small{color:#10231a}
+.sp .pad button.par{outline:2px solid var(--y)}
+.card{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:6px 0;font-size:15px}
+.card td,.card th{border:1px solid var(--line);padding:6px 2px;text-align:center}
+.card th{color:var(--mute);font-weight:500;font-size:12px}
+.card td.cur{outline:2px solid var(--y);outline-offset:-2px}
+.card .b{color:#7fd4ff}.card .e{color:var(--ink)}.card .o{color:#ffb38a}.card .d{color:#ff7a7a;font-weight:700}
+.tot{background:var(--card);border-radius:14px;padding:10px 12px;margin:8px 0}
+.tot .big{color:var(--y)}
 #gr{display:none}.grOn #gr{display:inline-block}.posted #gr{display:none!important}
 
 </style></head><body>
 <div class="top">
  <div class="hole"><button id="prev" aria-label="Previous hole">‹</button><div><b id="hn">–</b> <span id="hp"></span></div><button id="next" aria-label="Next hole">›</button></div>
- <button id="setb" aria-label="Settings">⚙︎</button>
+ <div style="display:flex;gap:8px"><button id="scb" class="sc" aria-label="Score">Score</button><button id="setb" aria-label="Settings">⚙︎</button></div>
 </div>
 <div class="cols">
  <div class="c"><small>Front</small><div class="pl" id="pf">–</div><div class="raw" id="rf">–</div></div>
@@ -111,6 +125,21 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 <div class="row">Along the line <input id="su" type="number" step="0.25" value="0"> % <select id="sd" style="width:auto"><option value="u">uphill</option><option value="d">downhill</option></select></div></div></div>
 <button id="read" style="width:100%;background:var(--y);color:#10231a;font-weight:800">Read the putt</button>
 <div id="out"></div>
+</section>
+
+
+<section class="pr sp" id="sp">
+<div class="row" style="justify-content:space-between"><h2 id="sph">Hole –</h2><button id="spx">Close</button></div>
+<div class="gps" id="spsub"></div>
+<div class="pad" id="pad"></div>
+<div class="row"><button id="spclr">Clear this hole</button><button id="spnext">Next hole ›</button></div>
+<div class="tot" id="run"></div>
+<table class="card" id="card"></table>
+<div class="row"><button id="hide" style="flex:1"></button></div>
+<div class="row"><button id="fin" style="flex:1;background:var(--y);color:#10231a;font-weight:800">Finish round: show final tally</button></div>
+<div id="final"></div>
+<div class="row"><button id="newr" style="flex:1">New round (clears scores)</button></div>
+<p class="gps">Saved on this phone only. Score only: fairways, greens and putts stay in Shot Scope.</p>
 </section>
 
 <script src="features.js?v=2026-12-17d"></script>
@@ -155,7 +184,7 @@ const tempF=()=>1+0.006*((wx?.t??base)-base)/10;
 const today=c=>carries[c]*tempF();
 function pick(pl){const l=CLUBS.map(([c])=>[c,today(c)]).filter(([c])=>c!=="Driver");if(pl<l[l.length-1][1]-10)return l[l.length-1][0]+" (less than full)";let k=l.filter(([,t])=>t>=pl-3).pop();return k?k[0]:l[0][0]}
 function wind(b){if(!wx)return{head:0,cross:0};const w=wx.w+(Math.max(wx.g,wx.w)-wx.w)/2,a=rad(wx.d-b);return{head:w*Math.cos(a),cross:w*Math.sin(a)}}
-function draw(){draw0();if(typeof mapDraw==="function")try{mapDraw()}catch(e){}}
+function draw(){draw0();if(typeof scChip==="function")try{scChip()}catch(e){}if(typeof mapDraw==="function")try{mapDraw()}catch(e){}}
 function draw0(){
   document.body.classList.toggle("posted",$("posted").checked);
   const hole=COURSE.find(h=>h.h===cur);
@@ -331,8 +360,51 @@ $("mfit").onclick=()=>{vw={z:1,x:0,y:0};mapDraw()};
 document.addEventListener("gesturestart",e=>e.preventDefault());
 
 
+/* ===== Score tracking ===== */
+const PAR=Object.fromEntries(COURSE.map(h=>[h.h,h.par]));
+const today0=()=>new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"});
+let rnd=ld("cy_round",null);if(!rnd||!rnd.s)rnd={d:today0(),s:{}};
+let showRun=ld("cy_showrun",false),done=false,clrArm=0;
+const svR=()=>sv("cy_round",rnd);
+const rel=n=>n===0?"E":(n>0?"+":"")+n;
+const nm=(sc,p)=>{const d=sc-p;return sc===1?"Ace":d<=-2?"Eagle":d===-1?"Birdie":d===0?"Par":d===1?"Bogey":d===2?"Double":d===3?"Triple":`+${d}`};
+const cls=(sc,p)=>sc-p<0?"b":sc-p===0?"e":sc-p===1?"o":"d";
+function tally(hs){const k=hs.filter(h=>rnd.s[h]!=null);return{n:k.length,sc:k.reduce((a,h)=>a+rnd.s[h],0),p:k.reduce((a,h)=>a+PAR[h],0)}}
+const F9=[1,2,3,4,5,6,7,8,9],B9=[10,11,12,13,14,15,16,17,18];
+function scChip(){const b=$("scb"),v=rnd.s[cur];const t=tally([...F9,...B9]);
+ let txt=v!=null?`${cur}: ${v}`:"Score";if(showRun&&t.n)txt+=` · ${rel(t.sc-t.p)}`;b.textContent=txt}
+function spDraw(){const p=PAR[cur];$("sph").textContent=`Hole ${cur} · Par ${p}`;
+ $("spsub").textContent=`Round started ${rnd.d}`;
+ const opts=[];for(let n=1;n<=Math.max(10,p+5);n++)opts.push(n);
+ $("pad").innerHTML=opts.slice(0,12).map(n=>`<button data-n="${n}" class="${rnd.s[cur]===n?"on":""}${n===p?" par":""}">${n}<small>${nm(n,p)}</small></button>`).join("");
+ const t=tally([...F9,...B9]);
+ $("run").innerHTML=!t.n?"No holes scored yet.":(showRun||done)?`<b>${t.n}</b> holes: <span class="big" style="font-size:22px">${t.sc}</span> (${rel(t.sc-t.p)})`:`<b>${t.n}</b> holes scored. Running score hidden.`;
+ const row=(hs,lab)=>{const t9=tally(hs),sh=showRun||done;
+  return `<tr><th>${lab}</th>${hs.map(h=>`<th>${h}</th>`).join("")}<th>${lab==="Hole"?"Out":"In"}</th></tr>`+
+  `<tr><th>Par</th>${hs.map(h=>`<td>${PAR[h]}</td>`).join("")}<td>${hs.reduce((a,h)=>a+PAR[h],0)}</td></tr>`+
+  `<tr><th>You</th>${hs.map(h=>`<td data-h="${h}" class="${h===cur?"cur ":""}${rnd.s[h]!=null?cls(rnd.s[h],PAR[h]):""}">${rnd.s[h]??""}</td>`).join("")}<td>${t9.n?(sh?t9.sc:"•"):""}</td></tr>`};
+ $("card").innerHTML=row(F9,"Hole")+row(B9,"Hole ").replace(">Out<",">In<");
+ $("hide").textContent=showRun?"Hide running score":"Show running score";
+ $("final").innerHTML=done?finalHTML():"";scChip()}
+function finalHTML(){const f=tally(F9),b=tally(B9),t=tally([...F9,...B9]);if(!t.n)return'<div class="tot">No scores entered.</div>';
+ const c={u:0,p:0,o:0,d:0};Object.entries(rnd.s).forEach(([h,v])=>{const d=v-PAR[h];d<0?c.u++:d===0?c.p++:d===1?c.o++:c.d++});
+ const part=(x,l)=>x.n?`<div>${l}: <b>${x.sc}</b> (${rel(x.sc-x.p)})${x.n<9?`, ${x.n} holes`:""}</div>`:"";
+ return `<div class="res"><div class="big">${t.sc} (${rel(t.sc-t.p)})</div><div>${t.n} holes, ${rnd.d}</div>${part(f,"Front 9")}${part(b,"Back 9")}
+ <div>Birdies or better ${c.u} · Pars ${c.p} · Bogeys ${c.o} · <b>Doubles or worse ${c.d}</b></div></div>`}
+$("scb").onclick=()=>{done=false;clrArm=0;$("newr").textContent="New round (clears scores)";spDraw();$("sp").classList.add("on")};
+$("spx").onclick=()=>{$("sp").classList.remove("on");scChip()};
+$("pad").onclick=e=>{const b=e.target.closest("button");if(!b)return;rnd.s[cur]=+b.dataset.n;svR();spDraw();setTimeout(()=>{$("sp").classList.remove("on");scChip()},350)};
+$("card").onclick=e=>{const td=e.target.closest("td[data-h]");if(!td)return;cur=+td.dataset.h;auto=false;$("auto").textContent="Auto hole: off";sv("cy_hole",cur);draw();spDraw()};
+$("spclr").onclick=()=>{delete rnd.s[cur];svR();spDraw()};
+$("spnext").onclick=()=>{cur=cur<18?cur+1:1;sv("cy_hole",cur);draw();spDraw()};
+$("hide").onclick=()=>{showRun=!showRun;sv("cy_showrun",showRun);spDraw()};
+$("fin").onclick=()=>{done=true;spDraw();$("final").scrollIntoView({behavior:"smooth"})};
+$("newr").onclick=()=>{if(Object.keys(rnd.s).length&&Date.now()-clrArm>4000){clrArm=Date.now();$("newr").textContent="Tap again to clear all scores";return}
+ rnd={d:today0(),s:{}};svR();done=false;clrArm=0;$("newr").textContent="New round (clears scores)";cur=1;sv("cy_hole",cur);draw();spDraw()};
+scChip();
+
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-18a";
+const APPVER="2026-12-18b";
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v))}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
