@@ -4,6 +4,6 @@
 
 ## Caddie 9.9
 
-GPS yardage web app for Crow Canyon CC: front/middle/back, plays-like (weather + elevation), club pick, and a posted-round switch that shows plain yardages only, and a simple scorecard (tap Score: one number per hole, running score hidden unless you show it, final tally with front/back and doubles count).
+GPS yardage web app for Crow Canyon CC: front/middle/back, plays-like (weather + elevation), club pick, and a posted-round switch that shows plain yardages only, and a simple scorecard: Start round (course, tees, start on 1 or 10), one number per hole, running score hidden unless you show it, End round with total, front/back, doubles count, time and distance walked, plus recent rounds. Chosen tees set hole lengths and the map tee spot (scorecard yardage back from the green middle along the hole line).
 
 Weather: Open-Meteo. Course data: OpenStreetMap (ODbL). Elevation: USGS 3DEP.
