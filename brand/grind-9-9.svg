@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17402d"/><stop offset="1" stop-color="#06120c"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd95a"/><stop offset="1" stop-color="#e0a812"/></linearGradient>
+  <radialGradient id="ball" cx=".38" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#e9efe9"/><stop offset="1" stop-color="#b9c6bd"/></radialGradient>
+  <pattern id="dim" width="34" height="34" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r="5.5" fill="#9fb0a5" opacity=".45"/><circle cx="26" cy="26" r="5.5" fill="#9fb0a5" opacity=".45"/></pattern>
+  <clipPath id="bc"><circle cx="512" cy="512" r="150"/></clipPath>
+ </defs>
+ <rect width="1024" height="1024" fill="url(#bg)"/>
+ <path d="M 512 512 m 0 0" />
+ <!-- G: 290° arc + crossbar -->
+ <path d="M 790 380 A 310 310 0 1 0 822 560 L 822 512 L 640 512" fill="none" stroke="url(#gold)" stroke-width="112" stroke-linecap="round" stroke-linejoin="round"/>
+ <circle cx="512" cy="512" r="150" fill="url(#ball)"/>
+ <rect x="350" y="350" width="330" height="330" fill="url(#dim)" clip-path="url(#bc)"/>
+ <circle cx="512" cy="512" r="150" fill="none" stroke="#06120c" stroke-opacity=".25" stroke-width="4"/>
+</svg>

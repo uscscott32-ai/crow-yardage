@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+ <defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10273a"/><stop offset=".62" stop-color="#0c3324"/><stop offset="1" stop-color="#0a2a1d"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd95a"/><stop offset="1" stop-color="#e0a812"/></linearGradient>
+ </defs>
+ <rect width="1024" height="1024" fill="url(#bg)"/>
+ <!-- yardage rings on the green -->
+ <ellipse cx="512" cy="800" rx="360" ry="92" fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="14"/>
+ <ellipse cx="512" cy="800" rx="240" ry="60" fill="none" stroke="#ffffff" stroke-opacity=".24" stroke-width="14"/>
+ <ellipse cx="512" cy="800" rx="120" ry="30" fill="#2f7a4c"/>
+ <ellipse cx="512" cy="800" rx="34" ry="10" fill="#06120c"/>
+ <!-- flagstick -->
+ <rect x="500" y="190" width="24" height="612" rx="12" fill="#f4f6f2"/>
+ <!-- wing-shaped pennant (crow feather edge) -->
+ <path d="M 524 205 C 640 205 740 230 820 290 L 770 300 L 800 330 L 742 336 L 764 366 L 700 368 L 716 398 C 650 404 586 420 524 448 Z" fill="url(#gold)"/>
+ <circle cx="512" cy="186" r="20" fill="#f4f6f2"/>
+ <text x="628" y="335" font-family="Helvetica, Arial, DejaVu Sans, sans-serif" font-weight="800" font-size="104" fill="#0b1a13" text-anchor="middle" transform="rotate(-4 628 320)">9.9</text>
+</svg>
