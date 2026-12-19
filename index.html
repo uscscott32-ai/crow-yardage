@@ -177,6 +177,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 <div id="sphv">
 <div class="row" style="justify-content:space-between"><button id="hvback">‹ Back</button><button class="spx">Close</button></div>
 <div id="hvfinal"></div>
+<div id="hvsg"></div>
 <p class="gps">Tap a hole on the card to change its score.</p>
 <table class="card" id="hvcard"></table>
 <div id="hvpadw" class="step"><b id="hvh"></b><div class="pad" id="hvpad"></div><button id="hvclr">Clear this hole</button></div>
@@ -497,7 +498,7 @@ function spDraw(){if(ended){show("spend");$("final").innerHTML=finalHTML(ended);
  $("run").innerHTML=!t.n?"No holes scored yet.":showRun?`<b>${t.n}</b> holes: <span class="big" style="font-size:22px">${t.sc}</span> (${rel(t.sc-t.p)})`:`<b>${t.n}</b> holes scored. Running score hidden.`;
  $("card").innerHTML=cardHTML(rnd.s,scH,showRun);const ms=missing();if(ms.length)$("run").innerHTML+=`<div class="warn">No score yet on hole ${ms.join(", ")}.</div>`;
  $("hide").textContent=showRun?"Hide running score":"Show running score";scChip()}
-function hvDraw(){const r=hv;$("hvfinal").innerHTML=finalHTML(r);$("hvcard").innerHTML=cardHTML(r.s,hvH,true);
+function hvDraw(){const r=hv;$("hvfinal").innerHTML=finalHTML(r);sgShow(r);$("hvcard").innerHTML=cardHTML(r.s,hvH,true);
  if(hvH){const p=PAR[hvH];$("hvpadw").style.display="block";$("hvh").textContent=`Edit hole ${hvH} · Par ${p}`;$("hvpad").innerHTML=padHTML(p,r.s[hvH])}else $("hvpadw").style.display="none"}
 function finalHTML(r){const f=tally(r.s,F9),b=tally(r.s,B9),t=tally(r.s,ALL);
  const c={u:0,p:0,o:0,d:0};Object.entries(r.s).forEach(([h,v])=>{const d=v-PAR[h];d<0?c.u++:d===0?c.p++:d===1?c.o++:c.d++});
@@ -533,6 +534,30 @@ $("undo").onclick=()=>{rnd.t1=null;svR();ended=null;$("sp").classList.remove("on
 function setTee(t){if(!TEES[t])return;tee=t;sv("cy_tee",tee);document.querySelectorAll(".teesel").forEach(x=>x.value=tee);draw()}
 document.querySelectorAll(".teesel").forEach(x=>{x.innerHTML=Object.keys(TEES).map(k=>`<option value="${k}">${k} (${TEES[k].reduce((a,b)=>a+b,0)} yds)</option>`).join("");x.value=tee;x.onchange=()=>setTee(x.value)});
 $("h0").value=String(ld("cy_h0",1));
+/* ===== Strokes gained from Shot Scope (the same data Grind 9.9 reads; uses Grind's saved key on this phone) ===== */
+const GLS=k=>{try{return JSON.parse(localStorage.getItem("cp_"+k))}catch(e){return null}};
+let slimP=null;
+async function slim(force){const c=ld("cy_slim",null);if(c&&!force&&Date.now()-c.t<10*60e3)return c.d;
+ const tok=GLS("tok"),repo=GLS("repo")||"uscscott32-ai/crow-practice-data";if(!tok){if(c)return c.d;throw new Error("nokey")}
+ const r=await fetch(`https://api.github.com/repos/${repo}/contents/data/slim.json?t=${Date.now()}`,{headers:{Authorization:"Bearer "+tok,Accept:"application/vnd.github.raw"}});
+ if(!r.ok){if(c)return c.d;throw new Error("GitHub "+r.status)}const d=await r.json();const keep={rounds:d.rounds.map(x=>({id:x.id,date:x.date,tees:x.tees,holes:x.holes}))};
+ try{sv("cy_slim",{t:Date.now(),d:keep})}catch(e){}return keep}
+const ymd=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+// Shot Scope areas: tee shots on par 4s and 5s; short game within 50 yds off the green; putting on the green; the rest approach
+function sgArea(sr){const t={T:0,A:0,S:0,P:0,all:0};sr.holes.forEach(h=>h.shots.forEach(x=>{const g=x.sg||0;t.all+=g;if(!x.lie||x.d==null)return;const yd=x.d*1.0936133;
+ const k=x.lie==="green"?"P":x.lie==="tee"&&h.par>=4?"T":yd<=50?"S":"A";t[k]+=g}));return t}
+async function sgShow(r){const el=$("hvsg");if(!r.t0&&!r.t1){el.innerHTML="";return}el.innerHTML='<div class="tot gps">Loading strokes gained…</div>';
+ let d;try{d=await slim(false)}catch(e){el.innerHTML=`<div class="tot gps">${e.message==="nokey"?"Strokes gained needs the data key: open Grind 9.9, Settings, and save the key there once.":"Strokes gained could not load ("+e.message+")."}</div>`;return}
+ const day=ymd(r.t0||r.t1),hs=Object.keys(r.s).map(Number);let best=null,bs=-1;
+ d.rounds.filter(x=>x.date===day).forEach(x=>{const n=x.holes.filter(h=>hs.includes(h.n)).length;if(n>bs){bs=n;best=x}});
+ if(!best&&Date.now()-(r.t1||r.t0)<3*86400e3&&!r._sgTried){r._sgTried=1;try{d=await slim(true);d.rounds.filter(x=>x.date===day).forEach(x=>{const n=x.holes.filter(h=>hs.includes(h.n)).length;if(n>bs){bs=n;best=x}})}catch(e){}}
+ if(hv!==r)return;
+ if(!best){el.innerHTML='<div class="tot gps">No Shot Scope round for this date yet. It shows here once the round is uploaded.</div>';return}
+ const t=sgArea(best),n=best.holes.length,f=v=>`<b style="color:${v>=0?"#7fd4ff":"#ff9a8a"}">${v>=0?"+":""}${v.toFixed(2)}</b>`;
+ const row=(l,v)=>`<tr><td style="text-align:left">${l}</td><td>${f(v)}</td>${n<18?`<td>${f(v*18/n)}</td>`:""}</tr>`;
+ el.innerHTML=`<div class="tot"><h3 style="margin:0 0 4px">Strokes gained</h3><div class="gps">Shot Scope, against a 10-handicap · ${n} holes${best.tees?` · ${best.tees} tees`:""}</div>
+ <table class="card" style="font-size:16px"><tr><th style="text-align:left">Area</th><th>This round</th>${n<18?"<th>Per 18</th>":""}</tr>${row("<b>Total</b>",t.all)}${row("Tee",t.T)}${row("Approach",t.A)}${row("Short game",t.S)}${row("Putting",t.P)}</table></div>`}
+
 /* ===== Front page ===== */
 function avgHTML(){const rs=hist.filter(r=>r.s);if(!rs.length)return"";
  const one=r=>{const t=tally(r.s,ALL);return{n:t.n,d:t.sc-t.p}};
@@ -557,7 +582,7 @@ if(!rnd)goHome();else if(rnd.t1){ended=rnd;spDraw();$("sp").classList.add("on")}
 scChip();
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-19b";
+const APPVER="2026-12-19c";
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v))}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
