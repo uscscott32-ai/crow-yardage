@@ -68,7 +68,13 @@ button.chip{font:inherit;font-size:14px;color:var(--ink)}button.chip.on{border-c
 .exh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.exh .sub{white-space:nowrap}
 .last{margin:6px 0;font-size:14px}
 .exrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px}.exrow label{margin:4px 0 2px;font-size:12px}
-.exrow input{padding:8px;text-align:center}dialog ol,dialog ul{padding-left:20px}dialog li{margin:4px 0}
+.exrow input{padding:8px;text-align:center}
+.exn{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:0;text-align:left}
+.seg{display:flex;gap:6px}.seg .sc{min-width:48px;min-height:40px}
+.hcp{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);border:2px solid var(--y)}
+.hl{display:flex;align-items:center;gap:14px}.hv{font-size:52px;font-weight:900;color:var(--y);line-height:1;font-variant-numeric:tabular-nums}.ht{font-size:15px;color:var(--mute)}.ht b{color:var(--ink);font-size:17px}
+a.b{display:inline-flex;align-items:center;text-decoration:none;font:inherit;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--y)}
+.restbar{position:sticky;bottom:84px;text-align:right;z-index:5}.restbar button{box-shadow:0 4px 14px rgba(0,0,0,.5)}dialog ol,dialog ul{padding-left:20px}dialog li{margin:4px 0}
 </style></head>
 <body>
 <div id="v-today">
@@ -348,10 +354,10 @@ fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then
 
 render(); pull();
 </script>
-<script src="body.js?v=2"></script>
+<script src="body.js?v=3"></script>
 <script>
 // Auto-update: the home-screen app keeps old files, so reload when version.txt is newer than this page.
-const APPVER = '2026-12-19b';
+const APPVER = '2026-12-19c';
 async function checkVer() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
