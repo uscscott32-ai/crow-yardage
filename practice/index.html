@@ -27,7 +27,7 @@ h1{font-size:22px;margin:12px 0 2px}h2{font-size:17px;margin:18px 0 6px}
 .bar .rng{position:absolute;top:4px;height:2px;background:var(--ink);opacity:.7}
 .top3{outline:2px solid var(--y)}
 .neg{color:var(--bad)}.pos{color:var(--good)}
-.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:#0a1812;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:#0a1812;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{background:none;border:0;color:var(--mute);font:inherit;font-size:14px;padding:14px 0}
 .tabs button.on{color:var(--y);font-weight:700}
 button.b{font:inherit;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
@@ -50,10 +50,34 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;t
 .chip{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 10px;margin:4px 6px 0 0;font-size:14px}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(94vw,520px);max-height:85vh;overflow:auto}
 dialog::backdrop{background:rgba(0,0,0,.6)}
-dialog h3{margin:0 0 4px}dialog ol,dialog ul{padding-left:20px}dialog li{margin:4px 0}
+dialog h3{margin:0 0 4px}
+.dnav{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;margin:10px 0 4px}.dnav>div{text-align:center}
+.dnav button[disabled]{opacity:.3}
+.scale{display:grid;grid-template-columns:repeat(11,1fr);gap:3px}
+.sc{font:inherit;font-size:15px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0}
+.sc.on{background:var(--y);color:#10231a;font-weight:800;border-color:var(--y)}.sc.hi.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.tk{display:flex;gap:12px;align-items:center;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;min-height:48px}
+.tk:first-of-type{border-top:0}
+.tk .bx{flex:0 0 26px;height:26px;border-radius:7px;border:2px solid var(--mute);display:grid;place-items:center;font-weight:800}
+.tk.on .bx{background:var(--good);border-color:var(--good);color:#0b1a13}.tk.on>span:last-child{color:var(--mute)}
+button.chip{font:inherit;font-size:14px;color:var(--ink)}button.chip.on{border-color:var(--good);color:var(--good)}
+.warn{margin-top:8px;padding:8px 10px;border-radius:10px;background:#3a1d17;color:#ffd2c7;font-size:14px}
+.big{font-size:26px;font-weight:800;color:var(--y)}
+.wk{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin-top:8px;font-size:15px}
+.mr{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-variant-numeric:tabular-nums;font-size:14px}
+.exh{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.exh .sub{white-space:nowrap}
+.last{margin:6px 0;font-size:14px}
+.exrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px}.exrow label{margin:4px 0 2px;font-size:12px}
+.exrow input{padding:8px;text-align:center}dialog ol,dialog ul{padding-left:20px}dialog li{margin:4px 0}
 </style></head>
 <body>
-<div id="v-leaks">
+<div id="v-today">
+  <div class="brand"><img src="icon-192.png?v=2" alt=""><span>Grind 9.9</span></div>
+  <div id="bdRoot"></div>
+  <div class="sub" id="bdSync" style="margin-top:8px"></div>
+</div>
+
+<div id="v-leaks" class="hidden">
   <div class="brand"><img src="icon-192.png?v=2" alt=""><span>Grind 9.9</span></div>
   <h1>Your leaks</h1>
   <div class="sub" id="leakSub">Strokes lost per 18 holes against a 10-handicap.</div>
@@ -107,7 +131,7 @@ dialog h3{margin:0 0 4px}dialog ol,dialog ul{padding-left:20px}dialog li{margin:
 </div>
 
 <dialog id="dd"><div id="ddBody"></div><div style="margin-top:12px;text-align:right"><button class="b y" id="ddClose">Close</button></div></dialog>
-<nav class="tabs"><button data-v="leaks" class="on">Leaks</button><button data-v="plan">This week</button><button data-v="log">Log</button><button data-v="setup">Setup</button></nav>
+<nav class="tabs"><button data-v="today" class="on">Today</button><button data-v="leaks">Leaks</button><button data-v="plan">This week</button><button data-v="log">Games</button><button data-v="setup">Setup</button></nav>
 
 <script src="engine.js?v=6"></script>
 <script src="drills.js?v=6"></script>
@@ -121,7 +145,7 @@ let DATA = LS.get('slim', null), LOG = LS.get('log', []), RANK = null;
 
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-  ['leaks', 'plan', 'log', 'setup'].forEach(v => $('v-' + v).classList.toggle('hidden', v !== b.dataset.v));
+  ['today', 'leaks', 'plan', 'log', 'setup'].forEach(v => $('v-' + v).classList.toggle('hidden', v !== b.dataset.v));
   window.scrollTo(0, 0);
 }));
 
@@ -324,4 +348,5 @@ fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then
 
 render(); pull();
 </script>
+<script src="body.js?v=1"></script>
 </body></html>

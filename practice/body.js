@@ -1,0 +1,344 @@
+// Grind 9.9: Today screen, strength logging and tests.
+// Content comes only from Golf Body Program v2 (Dec 14, 2026) and the training log targets.
+// Data: localStorage cp_body, synced to data/body.json in the private data repo (same key as the game log).
+'use strict';
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+  const FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const nice = s => { const d = parse(s); return DOW[d.getDay()] + ' ' + MON[d.getMonth()] + ' ' + d.getDate(); };
+  const short = s => { const d = parse(s); return MON[d.getMonth()] + ' ' + d.getDate(); };
+  const weekStart = s => { const d = parse(s); const k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k); return ymd(d); };
+
+  // ---------- The program ----------
+  const ITEMS = {
+    tbody: 'Titleist body session', tswing: 'Swing session (Titleist drills, cold-start five)',
+    strA: 'Strength A at the gym', strB: 'Strength B at the gym', sg: 'Short-game session', round: 'Round, walked, Shot Scope on',
+    ptv: 'PT visit (nothing physical after)', warm: 'Elbow warm-up (PT exercise, then 10 easy swings)',
+    boots: 'Rest, compression boots', weigh: 'Weigh-in and waist', review: 'Sunday review',
+    pt: 'PT exercises', mob: '8-minute mobility', shake: 'Shake by 3 pm', protein: '35 g protein at dinner', meals: 'Meals logged'
+  };
+  const DAILY = ['pt', 'mob', 'shake', 'protein', 'meals'];
+  const PLAN = { // Body Program v2, "The week"
+    Mon: { items: ['tbody', 'strA', 'sg'], note: 'Short game at Crow (course closed). No full swings.' },
+    Tue: { items: ['tbody', 'tswing'], note: '40 balls. Cold-start five with the towel first.' },
+    Wed: { items: ['tbody', 'tswing', 'strB'], note: 'Swing session, then Strength B. Playing nine? Play instead; swing session 2 moves to Saturday at 30 balls.' },
+    Thu: { items: ['tbody', 'ptv', 'sg'], note: 'Body session before PT. Putting and chipping only after PT.' },
+    Fri: { items: ['warm', 'round'], note: '18 holes walked (Zone 2).' },
+    Sat: { items: ['boots', 'sg'], note: 'Short game or putting. No full swings (unless swing session 2 moved here).' },
+    Sun: { items: ['weigh', 'warm', 'round', 'review'], note: '18 holes walked (Zone 2). Score the week.' }
+  };
+  const EXTRA = ['tbody', 'tswing', 'strA', 'strB', 'sg', 'round', 'ptv'];
+  // Weekly targets from the training log (the Sunday review counts these).
+  const TARGETS = [
+    { k: ['tbody'], n: 4, name: 'Titleist body' }, { k: ['strA', 'strB'], n: 2, name: 'Strength' },
+    { k: ['tswing'], n: 2, name: 'Swing' }, { k: ['sg'], n: 2, name: 'Short game' }, { k: ['round'], n: 2, name: 'Rounds' },
+    { k: ['pt'], n: 7, name: 'PT exercises' }, { k: ['mob'], n: 7, name: 'Mobility' }, { k: ['shake'], n: 7, name: 'Shake' },
+    { k: ['protein'], n: 7, name: 'Protein at dinner' }, { k: ['sleep'], n: 7, name: 'Sleep written' }
+  ];
+
+  // Strength A and B, Phase 1 (Dec 14 to Jan 16). wt: 'lb' weight, 'vest' vest lb (0 = bodyweight), 'none'. unit 'reps' or 'sec'.
+  const EX = {
+    lp: { name: 'Leg press', sets: 3, lo: 8, hi: 10, wt: 'lb' },
+    ht: { name: 'Hip thrust (bench and bar, or the machine)', sets: 3, lo: 10, hi: 10, wt: 'lb' },
+    su: { name: 'Step-up onto the bench, left leg first', sets: 2, lo: 8, hi: 8, wt: 'vest', each: 'each leg', note: 'Bodyweight, then a vest.' },
+    lc: { name: 'Lying leg curl', sets: 3, lo: 10, hi: 10, wt: 'lb' },
+    pp: { name: 'Pallof press, half kneeling, 2-second hold', sets: 2, lo: 10, hi: 10, wt: 'lb', each: 'each side', note: 'Light cable. PT check.' },
+    sp: { name: 'Side plank on the forearm', sets: 3, lo: 30, hi: 30, wt: 'none', unit: 'sec' },
+    ub: { name: 'Upper-body block, Stage 1', tick: true, note: "The PT's elbow and shoulder exercises with their numbers. No pressing, nothing overhead, no heavy gripping. The three held Titleist exercises stay held." },
+    ss: { name: 'Split squat, left leg forward first', sets: 3, lo: 8, hi: 8, wt: 'vest', each: 'each leg', note: 'Bodyweight, then a weight vest.' },
+    sl: { name: 'Single-leg leg press, left leg first', sets: 2, lo: 10, hi: 10, wt: 'lb', each: 'each leg' },
+    be: { name: '45-degree back extension, bodyweight', sets: 2, lo: 12, hi: 12, wt: 'none', note: 'Back pain above 4: skip it. Get up slowly (vertigo).' },
+    cr: { name: 'Calf raise (machine)', sets: 3, lo: 12, hi: 12, wt: 'lb' },
+    db: { name: 'Dead bug, slow, low back flat', sets: 2, lo: 8, hi: 8, wt: 'none', each: 'each side' }
+  };
+  const SESS = { A: ['lp', 'ht', 'su', 'lc', 'pp', 'sp', 'ub'], B: ['ss', 'sl', 'be', 'cr', 'db', 'sp', 'ub'] };
+  function exFor(id, date) { // phase and lighter-week adjustments from the program
+    const e = Object.assign({}, EX[id]);
+    if (date >= '2027-01-18' && (id === 'lp' || id === 'ss')) { e.lo = 6; e.hi = 8; }
+    if (date >= '2027-01-11' && date <= '2027-01-17' && e.sets) { e.sets -= 1; e.lighter = true; }
+    return e;
+  }
+  const effort = date => date <= '2026-12-27' ? 'Stop every set with 3 reps left (weeks 1 and 2).' : 'Stop every set with 2 reps left.';
+
+  const TESTS = [
+    { id: 'lp8', name: 'Leg press, weight for 8 good reps (2 left)', unit: 'lb', real: v => v * 0.10, realTxt: '+10%' },
+    { id: 'ss8', name: 'Left-leg split squat, vest weight for 8 (2 left)', unit: 'lb', real: v => Math.max(v * 0.10, 5), realTxt: '+10%' },
+    { id: 'jump', name: 'Wall jump, reach gap, best of 3', unit: 'in', real: () => 1, realTxt: '+1 in' },
+    { id: 'spl', name: 'Side plank, left, to failure', unit: 'sec', real: () => 15, realTxt: '+15 sec' },
+    { id: 'spr', name: 'Side plank, right, to failure', unit: 'sec', real: () => 15, realTxt: '+15 sec' }
+  ];
+  const RETESTS = [['2026-12-20', 'Baseline, week of Dec 14'], ['2027-01-16', 'Reassessment, Jan 9 to 16'], ['2027-02-13', 'About Feb 13'], ['2027-03-13', 'About Mar 13'], ['2027-04-01', 'April 1']];
+
+  // ---------- Data ----------
+  const KEY = 'cp_body';
+  const empty = () => ({ kind: 'crow-body', v: 1, days: {}, lifts: [], tests: [], speed: [], speedOk: null });
+  let B; try { B = JSON.parse(localStorage.getItem(KEY)) || empty(); } catch (e) { B = empty(); }
+  const day = d => B.days[d] || (B.days[d] = { t: 0, done: {} });
+  const touch = d => { day(d).t = Date.now(); };
+  function merge(a, b) {
+    const out = empty();
+    new Set([...Object.keys(a.days || {}), ...Object.keys(b.days || {})]).forEach(k => {
+      const x = (a.days || {})[k], y = (b.days || {})[k];
+      out.days[k] = !x ? y : !y ? x : ((y.t || 0) > (x.t || 0) ? y : x);
+    });
+    out.speedOk = a.speedOk || b.speedOk || null;
+    ['lifts', 'tests', 'speed'].forEach(f => {
+      const m = new Map();
+      [...(a[f] || []), ...(b[f] || [])].forEach(e => { const o = m.get(e.id); if (!o || (e.u || 0) > (o.u || 0)) m.set(e.id, e); });
+      out[f] = [...m.values()].sort((p, q) => p.id - q.id);
+    });
+    return out;
+  }
+  const cfg = () => { const g = k => { try { return JSON.parse(localStorage.getItem('cp_' + k)); } catch (e) { return null; } }; return { repo: g('repo') || 'uscscott32-ai/crow-practice-data', tok: g('tok') || '' }; };
+  const b64 = s => btoa(unescape(encodeURIComponent(s)));
+  const unb64 = s => decodeURIComponent(escape(atob(s.replace(/\n/g, ''))));
+  async function getFile() {
+    const c = cfg();
+    const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/data/body.json?t=${Date.now()}`, { headers: { Authorization: 'Bearer ' + c.tok, Accept: 'application/vnd.github+json' } });
+    if (r.status === 404) return { data: null, sha: undefined };
+    if (!r.ok) throw new Error('GitHub ' + r.status);
+    const j = await r.json();
+    return { data: JSON.parse(unb64(j.content)), sha: j.sha };
+  }
+  let saveTimer = null, syncing = false;
+  function status(t) { const el = $('bdSync'); if (el) el.textContent = t; }
+  function saveLocal() { localStorage.setItem(KEY, JSON.stringify(B)); }
+  function save() { saveLocal(); status('Saved on this phone...'); clearTimeout(saveTimer); saveTimer = setTimeout(push, 1500); }
+  async function push() {
+    if (!cfg().tok) { status('Saved on this phone (no GitHub key in Setup).'); return; }
+    if (syncing) { clearTimeout(saveTimer); saveTimer = setTimeout(push, 1500); return; }
+    syncing = true;
+    try {
+      for (let i = 0; i < 2; i++) {
+        const cur = await getFile();
+        if (cur.data) B = merge(B, cur.data); saveLocal();
+        const r = await fetch(`https://api.github.com/repos/${cfg().repo}/contents/data/body.json`, { method: 'PUT', headers: { Authorization: 'Bearer ' + cfg().tok, Accept: 'application/vnd.github+json' }, body: JSON.stringify({ message: 'Body log', content: b64(JSON.stringify(B, null, 1)), sha: cur.sha }) });
+        if (r.ok) { status('Saved.'); return; }
+        if (r.status !== 409 && r.status !== 422) throw new Error('GitHub ' + r.status);
+      }
+      throw new Error('GitHub busy, will retry on next change');
+    } catch (e) { status('Saved on this phone; GitHub save failed (' + e.message + ').'); }
+    finally { syncing = false; }
+  }
+  async function pull() {
+    if (!cfg().tok) return;
+    try { const cur = await getFile(); if (cur.data) { B = merge(B, cur.data); saveLocal(); render(); } } catch (e) { status('Could not read body log from GitHub (' + e.message + ').'); }
+  }
+
+  ['lifts', 'tests', 'speed'].forEach(f => { if (!Array.isArray(B[f])) B[f] = []; });
+
+  // ---------- Helpers ----------
+  const today = () => ymd(new Date());
+  let D = today(), VIEW = 'main', SES = 'A';
+  const lastLift = (ex, before) => B.lifts.filter(l => l.ex === ex && !l.del && l.date < before).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id)[0];
+  const liftOn = (ex, date) => B.lifts.filter(l => l.ex === ex && !l.del && l.date === date).sort((a, b) => b.id - a.id)[0];
+  const setTxt = l => l.reps.join(', ') + (EX[l.ex].unit === 'sec' ? ' sec' : '') + (l.w ? ' @ ' + l.w + ' lb' : EX[l.ex].wt === 'vest' ? ' bodyweight' : '');
+  function readyToAdd(ex, l, date) {
+    const e = exFor(ex, date);
+    if (!l || e.wt === 'none' || !e.sets) return false;
+    return l.reps.length >= e.sets && l.reps.slice(0, e.sets).every(r => r >= e.hi);
+  }
+  function weekCounts(ws) {
+    const c = {};
+    for (let i = 0; i < 7; i++) {
+      const d = B.days[addDays(ws, i)]; if (!d) continue;
+      Object.keys(d.done || {}).forEach(k => { if (d.done[k]) c[k] = (c[k] || 0) + 1; });
+      if (d.sleep != null && d.sleep !== '') c.sleep = (c.sleep || 0) + 1;
+    }
+    return c;
+  }
+  function weekScore(ws) {
+    const c = weekCounts(ws); let got = 0, need = 0;
+    const rows = TARGETS.map(t => { const n = t.k.reduce((a, k) => a + (c[k] || 0), 0); got += Math.min(n, t.n); need += t.n; return { name: t.name, n, of: t.n }; });
+    return { pct: Math.round(got / need * 100), rows };
+  }
+  function warnings(d) {
+    const w = [], x = B.days[d] || {}, y = B.days[addDays(d, -1)] || {}, z = B.days[addDays(d, -2)] || {};
+    ['elbow', 'shoulder'].forEach(k => {
+      const a = x[k], b = y[k], c = z[k];
+      if (a >= 5) w.push(k === 'elbow' ? 'Elbow at 5 or higher: no upper-body block today, no ball striking tomorrow. A 5 counts as a flare.' : 'Shoulder at 5 or higher counts as a flare: drop back one stage for two weeks and tell the PT.');
+      if (a != null && b != null && c != null && a > b && b > c) w.push('Two worsening ' + k + ' mornings in a row: hold today (a flare).');
+    });
+    return w;
+  }
+
+  // ---------- Render ----------
+  function scale(k, v) {
+    let h = '';
+    for (let i = 0; i <= 10; i++) h += `<button class="sc${v === i ? ' on' : ''}${i >= 5 ? ' hi' : ''}" data-num="${k}" data-val="${i}">${i}</button>`;
+    return `<div class="scale">${h}</div>`;
+  }
+  const tick = (k, label, on, sub) => `<button class="tk${on ? ' on' : ''}" data-tick="${k}"><span class="bx">${on ? '✓' : ''}</span><span>${esc(label)}${sub ? `<span class="sub" style="display:block;font-size:13px">${esc(sub)}</span>` : ''}</span></button>`;
+
+  function renderMain() {
+    const x = day(D), dow = DOW[parse(D).getDay()], p = PLAN[dow];
+    const extras = EXTRA.filter(k => !p.items.includes(k));
+    const ws = weekStart(D), sc = weekScore(ws);
+    const w = warnings(D);
+    const strK = p.items.find(k => k === 'strA' || k === 'strB');
+    let h = `<div class="dnav"><button class="b" data-nav="-1">‹</button><div><h1 style="margin:0">${D === today() ? 'Today' : esc(nice(D))}</h1><div class="sub">${esc(nice(D))}</div></div><button class="b" data-nav="1" ${D >= today() ? 'disabled' : ''}>›</button></div>`;
+    h += `<div class="card"><b>Morning numbers</b> <span class="sub">(0 to 10)</span>
+      <label>Elbow</label>${scale('elbow', x.elbow)}<label>Shoulder</label>${scale('shoulder', x.shoulder)}
+      <label for="bdSleep">Hours slept</label><input id="bdSleep" type="number" inputmode="decimal" step="0.25" value="${x.sleep ?? ''}" placeholder="e.g. 6.5" style="max-width:140px">
+      ${w.map(t => `<div class="warn">${esc(t)}</div>`).join('')}</div>`;
+    h += `<div class="card"><b>${esc(FULL[parse(D).getDay()])}'s plan</b><div class="sub" style="margin-bottom:4px">${esc(p.note)}</div>
+      ${p.items.map(k => tick(k, ITEMS[k], x.done[k])).join('')}
+      ${strK ? `<button class="b y" data-ses="${strK === 'strA' ? 'A' : 'B'}" style="margin-top:8px;width:100%">Log ${strK === 'strA' ? 'Strength A' : 'Strength B'}</button>` : ''}
+      <div class="sub" style="margin-top:10px">Did something else today? Tap it:</div>
+      <div>${extras.map(k => `<button class="chip${x.done[k] ? ' on' : ''}" data-tick="${k}">${x.done[k] ? '✓ ' : ''}${esc(ITEMS[k].split(' (')[0])}</button>`).join('')}</div></div>`;
+    h += `<div class="card"><b>Every day</b>${DAILY.map(k => tick(k, ITEMS[k], x.done[k])).join('')}</div>`;
+    h += `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Week of ${esc(short(ws))}</b><span class="big">${sc.pct}%</span></div>
+      <div class="sub">Share of this week's targets done so far.</div>
+      <div class="wk">${sc.rows.map(r => `<div class="${r.n >= r.of ? 'pos' : ''}">${esc(r.name)}</div><div class="${r.n >= r.of ? 'pos' : ''}" style="text-align:right">${r.n} of ${r.of}</div>`).join('')}</div>
+      ${morningRow(ws)}</div>`;
+    h += `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b" data-ses="A">Strength A</button><button class="b" data-ses="B">Strength B</button><button class="b" data-view="tests">Tests</button><button class="b" data-view="speed">Speed</button></div>`;
+    return h;
+  }
+  function morningRow(ws) {
+    let r = '';
+    for (let i = 0; i < 7; i++) { const d = addDays(ws, i), x = B.days[d] || {}; r += `<div><div class="sub">${DOW[parse(d).getDay()]}</div><div>${x.elbow ?? '·'}/${x.shoulder ?? '·'}</div></div>`; }
+    return `<div class="sub" style="margin-top:8px">Elbow / shoulder each morning</div><div class="mr">${r}</div>`;
+  }
+
+  function renderSession() {
+    const ids = SESS[SES], e0 = exFor('lp', D);
+    let h = `<div class="dnav"><button class="b" data-view="main">‹ Today</button><div><h1 style="margin:0">Strength ${SES}</h1><div class="sub">${esc(nice(D))}</div></div><span></span></div>`;
+    h += `<div class="card sub">Warm-up, 5 min: bike or treadmill 3 min easy, 10 glute bridges, 10 bodyweight squats. Get up slowly from the floor and the back-extension bench.<br>${esc(effort(D))} Pair exercise 1 with 5 and 2 with 4, rest about 90 seconds.${e0.lighter ? '<br><b>Lighter week: one set less on everything.</b>' : ''}<br>Progress: when every set reaches the top rep count with reps to spare, add 5 to 10 lb next time (vest: 10 lb). No dumbbells or bars in the hands, no bar on the back.</div>`;
+    ids.forEach((id, n) => {
+      const e = exFor(id, D);
+      if (e.tick) {
+        const on = !!liftOn(id, D);
+        h += `<div class="card"><div class="exh"><b>${n + 1}. ${esc(e.name)}</b></div><div class="sub">${esc(e.note)}</div>${tick('lift:' + id, 'Done', on)}</div>`;
+        return;
+      }
+      const cur = liftOn(id, D), last = lastLift(id, D), ready = readyToAdd(id, last, D);
+      const w0 = cur ? cur.w : last ? last.w : '';
+      const rng = e.lo === e.hi ? e.hi : e.lo + ' to ' + e.hi;
+      h += `<div class="card ex" data-ex="${id}"><div class="exh"><b>${n + 1}. ${esc(e.name)}</b><span class="sub">${e.sets} x ${rng}${e.unit === 'sec' ? ' sec' : ''}${e.each ? ' ' + e.each : ''}</span></div>
+        ${e.note ? `<div class="sub">${esc(e.note)}</div>` : ''}
+        <div class="last">${last ? `Last time (${esc(short(last.date))}): <b>${esc(setTxt(last))}</b>` : (e.wt === 'none' ? 'First time.' : 'First time: pick a weight you can do with reps to spare.')}${ready ? `<div class="pos">Every set hit ${e.hi}: add ${e.wt === 'vest' ? '10' : '5 to 10'} lb today.</div>` : ''}</div>
+        <div class="exrow">${e.wt !== 'none' ? `<div><label>${e.wt === 'vest' ? 'Vest lb (0 = none)' : 'Weight lb'}</label><input class="w" type="number" inputmode="decimal" value="${w0 ?? ''}"></div>` : ''}
+        ${Array.from({ length: e.sets }, (_, i) => `<div><label>Set ${i + 1}</label><input class="r" type="number" inputmode="numeric" value="${cur && cur.reps[i] != null ? cur.reps[i] : ''}" placeholder="${e.hi}"></div>`).join('')}</div>
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><button class="b ${cur ? '' : 'y'}" data-save="${id}">${cur ? 'Update' : 'Save'}</button>${cur ? '<span class="pos">✓ Saved</span>' : ''}<button class="b" data-fill="${id}" ${last ? '' : 'disabled'}>Same as last</button></div></div>`;
+    });
+    return h;
+  }
+
+  function renderTests() {
+    const nx = RETESTS.find(r => r[0] >= D);
+    let h = `<div class="dnav"><button class="b" data-view="main">‹ Today</button><div><h1 style="margin:0">Tests</h1><div class="sub">Next: ${esc(nx ? nx[1] : 'monthly')}</div></div><span></span></div>`;
+    h += `<div class="sub">A change counts only if it beats the number in "Real". Retests: Jan 9 to 16, about Feb 13, about Mar 13, April 1, then monthly. Mobility is the Titleist app's reassessment. Clubhead speed is on the Speed screen.</div>`;
+    h += `<div class="card"><table><tr><th>Test</th><th>First</th><th>Latest</th><th>Change</th><th>Real</th></tr>` + TESTS.map(t => {
+      const all = B.tests.filter(x => x.test === t.id && !x.del).sort((a, b) => a.date < b.date ? -1 : 1);
+      const f = all[0], l = all[all.length - 1];
+      const ch = f && l && l !== f ? l.value - f.value : null;
+      const real = ch != null && ch >= t.real(f.value);
+      return `<tr><td>${esc(t.name)}</td><td>${f ? f.value + '<div class="sub">' + esc(short(f.date)) + '</div>' : '·'}</td><td>${l && l !== f ? l.value + '<div class="sub">' + esc(short(l.date)) + '</div>' : '·'}</td><td class="${real ? 'pos' : ''}">${ch == null ? '·' : (ch > 0 ? '+' : '') + Math.round(ch * 10) / 10}</td><td class="sub">${esc(t.realTxt)}</td></tr>`;
+    }).join('') + `</table></div>`;
+    h += `<div class="card"><b>Log a test</b><label for="tsT">Test</label><select id="tsT">${TESTS.map(t => `<option value="${t.id}">${esc(t.name)} (${t.unit})</option>`).join('')}</select>
+      <label for="tsV">Result</label><input id="tsV" type="number" inputmode="decimal" step="any"><label for="tsD">Date</label><input id="tsD" type="date" value="${D}">
+      <div style="margin-top:10px"><button class="b y" id="tsSave">Save</button></div><div class="msg" id="tsMsg"></div></div>`;
+    return h;
+  }
+
+  const CLUBS = ['Driver', '7-iron'];
+  const SPD = [['cs', 'Club speed', 'mph'], ['bs', 'Ball speed', 'mph'], ['carry', 'Carry', 'yd']];
+  function renderSpeed() {
+    let h = `<div class="dnav"><button class="b" data-view="main">‹ Today</button><div><h1 style="margin:0">Speed</h1><div class="sub">Club speed, ball speed and carry</div></div><span></span></div>`;
+    h += B.speedOk
+      ? `<div class="card"><b class="pos">Speed block cleared by the PT (${esc(short(B.speedOk))}).</b><div class="sub">Phase 2 from Jan 18: 12 minutes before Tuesday's and Wednesday's swing sessions. Speed Toad swings count toward the 50-swing day cap. No jumps on a vertigo day.</div><div style="margin-top:8px"><button class="b" id="spLock">Undo</button></div></div>`
+      : `<div class="card"><b>Speed block: locked until the PT clears it.</b><div class="sub">It starts no earlier than the Build phase (Jan 18), once the PT approves. Until then, log the speed test from a swing session (driver and 7-iron, best of 5, after warming up; counts toward the 40 balls).</div><div style="margin-top:8px"><button class="b" id="spOk">The PT cleared me</button></div></div>`;
+    CLUBS.forEach(c => {
+      const all = B.speed.filter(x => x.club === c && !x.del).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id);
+      if (!all.length) { h += `<div class="card"><b>${c}</b><div class="sub">Nothing logged yet.</div></div>`; return; }
+      const f = all[0], l = all[all.length - 1];
+      const best = k => Math.max(...all.map(x => x[k] ?? -1));
+      h += `<div class="card"><b>${c}</b><table><tr><th></th><th>First</th><th>Latest</th><th>Best</th><th>Change</th></tr>` + SPD.map(([k, n, u]) => {
+        const ch = f[k] != null && l[k] != null && l !== f ? l[k] - f[k] : null, bst = best(k);
+        return `<tr><td>${n} <span class="sub">${u}</span></td><td>${f[k] ?? '·'}</td><td>${l !== f ? (l[k] ?? '·') : '·'}</td><td>${bst >= 0 ? bst : '·'}</td><td class="${k === 'cs' && ch >= 3 ? 'pos' : ''}">${ch == null ? '·' : (ch > 0 ? '+' : '') + Math.round(ch * 10) / 10}</td></tr>`;
+      }).join('') + `</table><div class="sub" style="margin-top:4px">First ${esc(short(f.date))} · latest ${esc(short(l.date))} · ${all.length} logged. Club speed counts as real at +3 mph.</div></div>`;
+    });
+    h += `<div class="card"><b>Log speeds</b><div class="sub">Best of 5 for the session.</div><label for="spC">Club</label><select id="spC">${CLUBS.map(c => `<option>${c}</option>`).join('')}</select>
+      <div class="exrow">${SPD.map(([k, n, u]) => `<div><label>${n} (${u})</label><input id="sp_${k}" type="number" inputmode="decimal" step="any"></div>`).join('')}</div>
+      <label for="spD">Date</label><input id="spD" type="date" value="${D}">
+      <div style="margin-top:10px"><button class="b y" id="spSave">Save</button></div><div class="msg" id="spMsg"></div></div>`;
+    const rec = B.speed.filter(x => !x.del).sort((a, b) => b.id - a.id).slice(0, 12);
+    if (rec.length) h += `<div class="card"><b>Recent</b><table><tr><th>Date</th><th>Club</th><th>Club mph</th><th>Ball mph</th><th>Carry</th><th></th></tr>${rec.map(x => `<tr><td>${esc(short(x.date))}</td><td>${esc(x.club)}</td><td>${x.cs ?? '·'}</td><td>${x.bs ?? '·'}</td><td>${x.carry ?? '·'}</td><td><button class="b" data-spdel="${x.id}" style="min-height:32px;padding:0 8px">×</button></td></tr>`).join('')}</table></div>`;
+    return h;
+  }
+
+  function render() {
+    const root = $('bdRoot'); if (!root) return;
+    root.innerHTML = VIEW === 'main' ? renderMain() : VIEW === 'ses' ? renderSession() : VIEW === 'speed' ? renderSpeed() : renderTests();
+    const ok = $('spOk'), lk = $('spLock'), ss = $('spSave');
+    if (ok) ok.addEventListener('click', () => { B.speedOk = today(); save(); render(); });
+    if (lk) lk.addEventListener('click', () => { B.speedOk = null; save(); render(); });
+    if (ss) ss.addEventListener('click', () => {
+      const e = { club: $('spC').value }; let any = false;
+      SPD.forEach(([k]) => { const v = parseFloat($('sp_' + k).value); e[k] = Number.isNaN(v) ? null : v; if (e[k] != null) any = true; });
+      if (!any) { $('spMsg').textContent = 'Enter at least one number.'; return; }
+      const now = Date.now(); Object.assign(e, { id: now, u: now, date: $('spD').value || D });
+      B.speed.push(e); save(); render(); $('spMsg').textContent = 'Saved.';
+    });
+    const s = $('bdSleep');
+    if (s) s.addEventListener('change', () => { const v = s.value === '' ? null : parseFloat(s.value); day(D).sleep = v; touch(D); save(); render(); });
+    const ts = $('tsSave');
+    if (ts) ts.addEventListener('click', () => {
+      const v = parseFloat($('tsV').value);
+      if (Number.isNaN(v)) { $('tsMsg').textContent = 'Enter a result.'; return; }
+      const now = Date.now();
+      B.tests.push({ id: now, u: now, date: $('tsD').value || D, test: $('tsT').value, value: v });
+      save(); render(); $('tsMsg').textContent = 'Saved.';
+    });
+  }
+
+  document.addEventListener('click', ev => {
+    const root = $('bdRoot'); if (!root || !root.contains(ev.target)) return;
+    const t = ev.target.closest('button'); if (!t) return;
+    const ds = t.dataset;
+    if (ds.spdel) { const x = B.speed.find(s => String(s.id) === ds.spdel); if (x) { x.del = true; x.u = Date.now(); save(); render(); } return; }
+    if (ds.nav) { D = addDays(D, +ds.nav); if (D > today()) D = today(); render(); return; }
+    if (ds.view) { VIEW = ds.view; render(); window.scrollTo(0, 0); return; }
+    if (ds.ses) { SES = ds.ses; VIEW = 'ses'; render(); window.scrollTo(0, 0); return; }
+    if (ds.num) { const x = day(D), v = +ds.val; x[ds.num] = x[ds.num] === v ? null : v; touch(D); save(); render(); return; }
+    if (ds.tick) {
+      if (ds.tick.startsWith('lift:')) {
+        const id = ds.tick.slice(5), cur = liftOn(id, D), now = Date.now();
+        if (cur) { cur.del = true; cur.u = now; } else { B.lifts.push({ id: now, u: now, date: D, s: SES, ex: id, w: null, reps: [] }); markStrength(); }
+        save(); render(); return;
+      }
+      const x = day(D); x.done[ds.tick] = !x.done[ds.tick]; touch(D); save(); render(); return;
+    }
+    if (ds.fill) {
+      const card = t.closest('.ex'), last = lastLift(ds.fill, D); if (!last) return;
+      const w = card.querySelector('.w'); if (w) w.value = last.w ?? '';
+      card.querySelectorAll('.r').forEach((r, i) => { r.value = last.reps[i] ?? ''; });
+      return;
+    }
+    if (ds.save) {
+      const card = t.closest('.ex'), id = ds.save, e = exFor(id, D);
+      const reps = [...card.querySelectorAll('.r')].map(r => r.value === '' ? null : parseFloat(r.value)).filter(v => v != null && !Number.isNaN(v));
+      if (!reps.length) { alertIn(card, 'Enter at least one set.'); return; }
+      const wEl = card.querySelector('.w'); const w = wEl && wEl.value !== '' ? parseFloat(wEl.value) : (e.wt === 'vest' ? 0 : null);
+      const cur = liftOn(id, D), now = Date.now();
+      if (cur) { cur.w = w; cur.reps = reps; cur.u = now; } else B.lifts.push({ id: now, u: now, date: D, s: SES, ex: id, w, reps });
+      markStrength(); save(); render();
+    }
+  });
+  function markStrength() { const x = day(D); x.done[SES === 'A' ? 'strA' : 'strB'] = true; touch(D); }
+  function alertIn(card, msg) { let m = card.querySelector('.msg'); if (!m) { m = document.createElement('div'); m.className = 'msg'; card.appendChild(m); } m.textContent = msg; }
+
+  // Back to today when the app comes back after midnight.
+  let lastToday = today();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (today() !== lastToday) { lastToday = today(); D = today(); VIEW = 'main'; } render(); pull(); } });
+
+  window.BodyApp = { render, pull, merge, weekScore, _data: () => B };
+  render(); pull();
+})();
