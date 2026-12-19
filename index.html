@@ -87,6 +87,13 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .hm{z-index:4}.hm .big{color:var(--y)}
 .hm .go{width:100%;background:var(--y);color:#10231a;font-weight:800;font-size:20px;min-height:58px;margin-top:12px}
 .hm .rr{cursor:pointer}
+.mk{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;line-height:1;border:1.4px solid currentColor;box-sizing:border-box}
+.mk.c{border-radius:50%}.mk.q{border-radius:1px}.mk.n{border-color:transparent}
+.mk.x2{box-shadow:0 0 0 1.6px var(--bg),0 0 0 3px currentColor}
+.mk.x3{box-shadow:0 0 0 1.6px var(--bg),0 0 0 3px currentColor,0 0 0 4.6px var(--bg),0 0 0 6px currentColor}
+.mk i{font-style:normal}.mk.x4{background:currentColor}.mk.x4 i{color:var(--bg);font-style:normal}
+.pad .mk{width:auto;height:auto;padding:1px 6px;min-width:34px}
+.pad button .mk.x2,.pad button .mk.x3{box-shadow:none;border-style:double;border-width:4px}
 #gr{display:none}.grOn #gr{display:inline-block}.posted #gr{display:none!important}
 
 </style></head><body>
@@ -445,7 +452,9 @@ const svR=()=>sv("cy_round",rnd);
 const rel=n=>n===0?"E":(n>0?"+":"")+n;
 const nm=(sc,p)=>{const d=sc-p;return sc===1?"Ace":d<=-2?"Eagle":d===-1?"Birdie":d===0?"Par":d===1?"Bogey":d===2?"Double":d===3?"Triple":d===4?"Quad":`+${d}`};
 let padMore=false;
-function padHTML(p,v){const top=padMore?12:p+4,o=[];for(let n=1;n<=top;n++)o.push(n);return o.map(n=>`<button data-n="${n}" class="${v===n?"on":""}${n===p?" par":""}">${n}<small>${nm(n,p)}</small></button>`).join("")+(padMore?"":`<button data-more="1" style="font-size:16px">More<small>${p+5}+</small></button>`)}
+function padHTML(p,v){const top=padMore?12:p+4,o=[];for(let n=1;n<=top;n++)o.push(n);return o.map(n=>`<button data-n="${n}" class="${v===n?"on":""}${n===p?" par":""}">${mk(n,p)}<small>${nm(n,p)}</small></button>`).join("")+(padMore?"":`<button data-more="1" style="font-size:16px">More<small>${p+5}+</small></button>`)}
+// traditional scorecard marks: circles under par, squares over (quad or worse filled)
+function mk(sc,p){const d=sc-p,k=d<0?`c x${Math.min(3,-d)}`:d===0?"n":d>=4?"q x4":`q x${d}`;return `<span class="mk ${k}"><i>${sc}</i></span>`}
 const cls=(sc,p)=>sc-p<0?"b":sc-p===0?"e":sc-p===1?"o":"d";
 let scH=null,finArm=0;
 const order=()=>{const h0=(rnd&&rnd.h0)||1;return [...Array(18)].map((_,i)=>(h0-1+i)%18+1)};
@@ -471,7 +480,7 @@ function scChip(){const b=$("scb");if(!rnd){b.textContent="Start";return}const t
 function cardHTML(s,hl,sh){const row=(hs,lab)=>{const t9=tally(s,hs);
   return `<tr><th>Hole</th>${hs.map(h=>`<th>${h}</th>`).join("")}<th>${lab}</th></tr>`+
   `<tr><th>Par</th>${hs.map(h=>`<td>${PAR[h]}</td>`).join("")}<td>${hs.reduce((a,h)=>a+PAR[h],0)}</td></tr>`+
-  `<tr><th>You</th>${hs.map(h=>`<td data-h="${h}" class="${h===hl?"cur ":""}${s[h]!=null?cls(s[h],PAR[h]):""}">${s[h]??""}</td>`).join("")}<td>${t9.n?(sh?t9.sc:"•"):""}</td></tr>`};
+  `<tr><th>You</th>${hs.map(h=>`<td data-h="${h}" class="${h===hl?"cur ":""}${s[h]!=null?cls(s[h],PAR[h]):""}">${s[h]!=null?mk(s[h],PAR[h]):""}</td>`).join("")}<td>${t9.n?(sh?t9.sc:"•"):""}</td></tr>`};
  return row(F9,"Out")+row(B9,"In")}
 function show(id){["spstart","spplay","spend","sphv"].forEach(k=>$(k).style.display=k===id?"block":"none")}
 function spDraw(){if(ended){show("spend");$("final").innerHTML=finalHTML(ended);$("card2").innerHTML=cardHTML(ended.s,0,true);return}
@@ -542,7 +551,7 @@ if(!rnd)goHome();
 scChip();
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-18f";
+const APPVER="2026-12-19a";
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v))}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
