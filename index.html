@@ -237,7 +237,7 @@ dialog .grp{background:var(--fill)}
 <div class="grp gl"><div>Doubles or worse<b>2 or fewer</b></div><div>On the green within one extra shot<b>14 of 18</b></div><div>Short-game saves<b>35%</b></div><div>Penalties<b>0</b></div><div>Three-putts<b>1 or fewer</b></div></div>
 </div>
 <div class="tab" data-t="rounds"><h1 class="tt">Rounds</h1><div id="hmhist"></div></div>
-<div class="tab" data-t="stats"><h1 class="tt">Stats</h1><div id="hmlast"></div><div id="hmsg"></div><div id="hmb5"></div><div id="hmavg"></div><p class="gps" id="hmsync"></p></div>
+<div class="tab" data-t="stats"><h1 class="tt">Stats</h1><div id="hmsg"></div><div id="hmb5"></div><div id="hmavg"></div><p class="gps" id="hmsync"></p></div>
 <nav class="tabbar">
 <button data-t="play"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V3l11 4.5L6 12"/></svg>Play</button>
 <button data-t="rounds"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Rounds</button>
@@ -787,11 +787,9 @@ function homeDraw(){syncNote();if(!hEdit)hcpDraw();const t=rnd?tally(rnd.s,ALL):
  const rrow=(r,i)=>{const t=r.s?tally(r.s,ALL):{sc:r.sc,p:r.p,n:r.n},dbl=r.s?Object.entries(r.s).filter(([h,v])=>v-PAR[h]>=2).length:r.dbl;
   return `<div class="rr" data-i="${i}"><div><b>${r.s?dstr(r.t0||r.t1):r.d}</b><small>${t.n} holes${r.tee?` · ${r.tee}`:""} · doubles+ ${dbl}</small></div><div class="rs"><b>${t.sc}</b><small>${rel(t.sc-t.p)}</small>${r.s?'<i>›</i>':""}</div></div>`};
  $("hmhist").innerHTML=hist.length?`<div class="grp">${hist.slice(0,15).map(rrow).join("")}</div>`:`<p class="gps">Your rounds will show here.</p>`;
- $("hmlast").innerHTML=hist.length?`<div class="sh"><span>Last round</span></div><div class="grp">${rrow(hist[0],0)}</div>`:"";
  $("hmavg").innerHTML||=`<p class="gps">Scoring averages show here once you save rounds.</p>`}
 let hTab="play";function tabSet(t){hTab=t;$("home").classList.toggle("sub",t!=="play");document.querySelectorAll("#home .tab").forEach(x=>x.style.display=x.dataset.t===t?"block":"none");document.querySelectorAll("#home .tabbar button").forEach(x=>x.classList.toggle("on",x.dataset.t===t))}
 document.querySelector("#home .tabbar").onclick=e=>{const b=e.target.closest("button[data-t]");if(b){tabSet(b.dataset.t);$("home").scrollTop=0}};tabSet("play");
-$("hmlast").onclick=e=>$("hmhist").onclick(e);
 function goHome(){homeDraw();$("home").classList.add("on")}
 function goCourse(){$("home").classList.remove("on");draw()}
 $("homeb").onclick=goHome;document.querySelector(".shot").onclick=e=>{if(!e.target.closest("#wbox"))document.body.classList.toggle("showwhy")};$("moreb").onclick=()=>$("more").showModal();$("morex").onclick=()=>$("more").close();$("endb").addEventListener("click",()=>$("more").close());$("hmyd").onclick=goCourse;
