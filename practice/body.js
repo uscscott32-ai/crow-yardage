@@ -210,7 +210,7 @@
     for (let i = 0; i <= 10; i++) h += `<button class="sc${v === i ? ' on' : ''}${i >= 5 ? ' hi' : ''}" data-num="${k}" data-val="${i}">${i}</button>`;
     return `<div class="scale">${h}</div>`;
   }
-  const tick = (k, label, on, sub) => `<button class="tk${on ? ' on' : ''}" data-tick="${k}"><span class="bx">${on ? '✓' : ''}</span><span>${esc(label)}${sub ? `<span class="sub" style="display:block;font-size:13px">${esc(sub)}</span>` : ''}</span></button>`;
+  const tick = (k, label, on, sub) => `<button class="tk${on ? ' on' : ''}" data-tick="${k}"><span class="bx"></span><span>${esc(label)}${sub ? `<span class="sub" style="display:block;font-size:13px">${esc(sub)}</span>` : ''}</span></button>`;
 
   function renderMain() {
     const x = day(D), dow = DOW[parse(D).getDay()], p = PLAN[dow];
@@ -219,14 +219,17 @@
     const w = warnings(D);
     const strK = p.items.find(k => k === 'strA' || k === 'strB');
     const fut = D > today();
-    let h = hcpCard();
-    h += `<div class="dnav"><button class="b" data-nav="-1">‹</button><div><h1 style="margin:0">${D === today() ? 'Today' : fut ? 'Coming up' : esc(nice(D))}</h1><div class="sub">${esc(nice(D))}</div></div><button class="b" data-nav="1" ${D >= addDays(today(), 13) ? 'disabled' : ''}>›</button></div>`;
+    const hc = B.hcp || HCP0;
+    let h = `<div class="lt"><div><h1>${D === today() ? 'Today' : fut ? 'Coming up' : esc(DOW[parse(D).getDay()])}</h1><div class="sub">${esc(FULL[parse(D).getDay()])}, ${esc(short(D))}</div></div>
+      <div class="ltr"><button class="ic" data-nav="-1" aria-label="Previous day">‹</button><button class="ic" data-nav="1" aria-label="Next day" ${D >= addDays(today(), 13) ? 'disabled' : ''}>›</button><button class="hx" data-hedit="1" aria-label="Handicap Index, tap to update"><small>Index</small>${hc.v.toFixed(1)}</button></div></div>`;
+    if (HEDIT) h += hcpCard();
     if (D !== today()) h += `<div style="text-align:center;margin-bottom:6px"><button class="b" data-nav="0">Back to today</button></div>`;
     if (fut) {
       h += `<div class="card"><b>${esc(FULL[parse(D).getDay()])}'s plan</b><div class="sub" style="margin-bottom:4px">${esc(p.note)}</div><ul>${p.items.map(k => `<li>${esc(k === 'round' ? 'Round, walked, Shot Scope on (18, or 9 if short on time)' : ITEMS[k])}</li>`).join('')}</ul>
         <b>Every day</b><ul>${DAILY.map(k => `<li>${esc(ITEMS[k])}</li>`).join('')}</ul><div class="sub">You can tick these off on the day.</div></div>`;
       return h;
     }
+    if (!fut) h += rings(sc);
     h += `<div class="card"><b>Morning numbers</b> <span class="sub">(0 to 10)</span>
       <label>Elbow</label>${scale('elbow', x.elbow)}<label>Shoulder</label>${scale('shoulder', x.shoulder)}
       ${w.map(t => `<div class="warn">${esc(t)}</div>`).join('')}</div>`;
@@ -236,12 +239,19 @@
       <div class="sub" style="margin-top:10px">Did something else today? Tap it:</div>
       <div>${p.items.includes('round') ? '' : [9, 18].map(n => `<button class="chip${x.done.round === n || (n === 18 && x.done.round === true) ? ' on' : ''}" data-round="${n}">${x.done.round === n ? '✓ ' : ''}${n}-hole round</button>`).join('')}${extras.filter(k => k !== 'round').map(k => `<button class="chip${x.done[k] ? ' on' : ''}" data-tick="${k}">${x.done[k] ? '✓ ' : ''}${esc(ITEMS[k].split(' (')[0])}</button>`).join('')}</div></div>`;
     h += `<div class="card"><b>Every day</b>${DAILY.map(k => tick(k, ITEMS[k], x.done[k])).join('')}</div>`;
-    h += `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Week of ${esc(short(ws))}</b><span class="big">${sc.pct}%</span></div>
+    h += `<details class="card"><summary><b>Week of ${esc(short(ws))}</b><span class="big">${sc.pct}%</span></summary>
       <div class="sub">Share of this week's targets done so far.</div>
       <div class="wk">${sc.rows.map(r => `<div class="${r.n >= r.of ? 'pos' : ''}">${esc(r.name)}</div><div class="${r.n >= r.of ? 'pos' : ''}" style="text-align:right">${r.n} of ${r.of}</div>`).join('')}</div>
-      ${morningRow(ws)}</div>`;
-    h += `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b" data-ses="A">Strength A</button><button class="b" data-ses="B">Strength B</button><button class="b" data-view="tests">Tests</button><button class="b" data-view="speed">Speed</button></div>`;
+      ${morningRow(ws)}</details>`;
+    h += `<div class="grp"><button class="li" data-ses="A">Strength A<i>›</i></button><button class="li" data-ses="B">Strength B<i>›</i></button><button class="li" data-view="tests">Tests<i>›</i></button><button class="li" data-view="speed">Speed<i>›</i></button></div>`;
     return h;
+  }
+  function rings(sc) {
+    const c = weekCounts(weekStart(D)), g = (ks, n) => Math.min(n, ks.reduce((a, k) => a + (c[k] || 0), 0));
+    const R = [['Train', g(['tbody'], 4) + g(['strA', 'strB'], 2), 6, '#FFD60A', '#FFD60A'], ['Practice', g(['tswing'], 2) + g(['sg'], 2), 4, '#FF7A1A', '#FF7A1A'], ['Play', g(['round'], 2), 2, '#0A84FF', '#409CFF']];
+    const arc = (r, f, col) => { const C = 2 * Math.PI * r; return `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${col}" stroke-opacity=".22" stroke-width="12"/>` + (f > 0 ? `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C * Math.min(f, 1)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/>` : ''); };
+    return `<div class="card rg"><svg width="104" height="104" viewBox="0 0 120 120" role="img" aria-label="This week: ${R.map(r => `${r[0]} ${r[1]} of ${r[2]}`).join(', ')}">${R.map((r, i) => arc(52 - 14 * i, r[1] / r[2], r[3])).join('')}</svg>
+      <div class="rl"><div class="sub cap">This week</div>${R.map(r => `<div><span style="color:${r[4]}">${r[0]}</span><span>${r[1] % 1 ? r[1].toFixed(1) : r[1]} of ${r[2]}</span></div>`).join('')}</div></div>`;
   }
   let HEDIT = false;
   function hcpCard() {
@@ -254,7 +264,7 @@
   }
   function roundRow(v) {
     const on = !!v;
-    return `<div class="tk${on ? ' on' : ''}" style="cursor:default"><span class="bx">${on ? '✓' : ''}</span><span style="flex:1">Round, walked, Shot Scope on</span>
+    return `<div class="tk${on ? ' on' : ''}" style="cursor:default"><span class="bx"></span><span style="flex:1">Round, walked, Shot Scope on</span>
       <span class="seg">${[9, 18].map(n => `<button class="sc${v === n || (n === 18 && v === true) ? ' on' : ''}" data-round="${n}">${n}</button>`).join('')}</span></div>`;
   }
   function morningRow(ws) {
