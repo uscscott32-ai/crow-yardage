@@ -108,12 +108,36 @@
     { id: 'spl', name: 'Side plank, left, to failure', unit: 'sec', real: () => 15, realTxt: '+15 sec' },
     { id: 'spr', name: 'Side plank, right, to failure', unit: 'sec', real: () => 15, realTxt: '+15 sec' }
   ];
+  // One line a day on the Today screen. Project mottos and plain lines; no borrowed quotes.
+  const QUOTES = [ // Scott's picks, Dec 19
+    'Nobody remembers the session you skipped. Your handicap does.',
+    'Boring reps done today beat perfect plans done someday.',
+    'Every bogey you save today is a shot off the index tomorrow.',
+    'The body you build today is the swing you own tomorrow.',
+    'Show up. Log it. Let the numbers argue for you.',
+    'Small wins, stacked daily, are how 9.9 becomes the standard.',
+    'Practice the shot that costs you the most, not the one you like.',
+    'Protect the machine today so it is there tomorrow.',
+    'Discipline is choosing what you want most over what you want now.',
+    'A 9.9 is built in the short game and finished in the gym.',
+    'The ball does not care how you feel. Be ready anyway.',
+    'Twenty focused minutes beat two hours of hitting balls.',
+    'One more good rep than yesterday. That is the whole plan.',
+    'Score it. A game without a score is just exercise.',
+    'Be an athlete.',
+    'Get on the green in one. Then make the next one easy.',
+    'Strong legs, quiet mind, middle of the green.',
+    'Win the war on double bogeys. Choose the safe shot.',
+    'Tired is a feeling. Done is a fact.'
+  ];
+  const quote = d => { const t = parse(d); const n = Math.floor((t - new Date(t.getFullYear(), 0, 0)) / 864e5) + t.getFullYear(); return QUOTES[n % QUOTES.length]; };
+
   const RETESTS = [['2026-12-20', 'Baseline, week of Dec 14'], ['2027-01-16', 'Reassessment, Jan 9 to 16'], ['2027-02-13', 'About Feb 13'], ['2027-03-13', 'About Mar 13'], ['2027-04-01', 'April 1']];
 
   // ---------- Data ----------
   const KEY = 'cp_body';
   const HCP0 = { v: 14.3, low: 11.4, date: '2026-12-16', u: 1 }; // GHIN, Scott's screenshot Dec 16
-  const empty = () => ({ kind: 'crow-body', v: 1, days: {}, lifts: [], tests: [], speed: [], speedOk: null, hcp: null });
+  const empty = () => ({ kind: 'crow-body', v: 1, days: {}, lifts: [], tests: [], speed: [], body: [], speedOk: null, hcp: null });
   let B; try { B = JSON.parse(localStorage.getItem(KEY)) || empty(); } catch (e) { B = empty(); }
   const day = d => B.days[d] || (B.days[d] = { t: 0, done: {} });
   const touch = d => { day(d).t = Date.now(); };
@@ -125,7 +149,7 @@
     });
     out.speedOk = a.speedOk || b.speedOk || null;
     out.hcp = !a.hcp ? b.hcp || null : !b.hcp ? a.hcp : ((b.hcp.u || 0) > (a.hcp.u || 0) ? b.hcp : a.hcp);
-    ['lifts', 'tests', 'speed'].forEach(f => {
+    ['lifts', 'tests', 'speed', 'body'].forEach(f => {
       const m = new Map();
       [...(a[f] || []), ...(b[f] || [])].forEach(e => { const o = m.get(e.id); if (!o || (e.u || 0) > (o.u || 0)) m.set(e.id, e); });
       out[f] = [...m.values()].sort((p, q) => p.id - q.id);
@@ -168,7 +192,7 @@
     try { const cur = await getFile(); if (cur.data) { B = merge(B, cur.data); saveLocal(); render(); } } catch (e) { status('Could not read body log from GitHub (' + e.message + ').'); }
   }
 
-  ['lifts', 'tests', 'speed'].forEach(f => { if (!Array.isArray(B[f])) B[f] = []; });
+  ['lifts', 'tests', 'speed', 'body'].forEach(f => { if (!Array.isArray(B[f])) B[f] = []; });
 
   // ---------- Helpers ----------
   const today = () => ymd(new Date());
@@ -222,6 +246,7 @@
     const hc = B.hcp || HCP0;
     let h = `<div class="lt"><div><h1>${D === today() ? 'Today' : fut ? 'Coming up' : esc(DOW[parse(D).getDay()])}</h1><div class="sub">${esc(FULL[parse(D).getDay()])}, ${esc(short(D))}</div></div>
       <div class="ltr"><button class="ic" data-nav="-1" aria-label="Previous day">‹</button><button class="ic" data-nav="1" aria-label="Next day" ${D >= addDays(today(), 13) ? 'disabled' : ''}>›</button><button class="hx" data-hedit="1" aria-label="Handicap Index, tap to update"><small>Index</small>${hc.v.toFixed(1)}</button></div></div>`;
+    if (D === today()) h += `<div class="qt">${esc(quote(D))}</div>`;
     if (HEDIT) h += hcpCard();
     if (D !== today()) h += `<div style="text-align:center;margin-bottom:6px"><button class="b" data-nav="0">Back to today</button></div>`;
     if (fut) {
@@ -243,7 +268,7 @@
       <div class="sub">Share of this week's targets done so far.</div>
       <div class="wk">${sc.rows.map(r => `<div class="${r.n >= r.of ? 'pos' : ''}">${esc(r.name)}</div><div class="${r.n >= r.of ? 'pos' : ''}" style="text-align:right">${r.n} of ${r.of}</div>`).join('')}</div>
       ${morningRow(ws)}</details>`;
-    h += `<div class="grp"><button class="li" data-ses="A">Strength A<i>›</i></button><button class="li" data-ses="B">Strength B<i>›</i></button><button class="li" data-view="tests">Tests<i>›</i></button><button class="li" data-view="speed">Speed<i>›</i></button></div>`;
+    h += `<div class="grp"><button class="li" data-ses="A">Strength A<i>›</i></button><button class="li" data-ses="B">Strength B<i>›</i></button><button class="li" data-view="speed">Speed<i>›</i></button></div>`;
     return h;
   }
   function rings(sc) {
@@ -298,23 +323,6 @@
     return h;
   }
 
-  function renderTests() {
-    const nx = RETESTS.find(r => r[0] >= D);
-    let h = `<div class="dnav"><button class="b" data-view="main">‹ Today</button><div><h1 style="margin:0">Tests</h1><div class="sub">Next: ${esc(nx ? nx[1] : 'monthly')}</div></div><span></span></div>`;
-    h += `<div class="sub">A change counts only if it beats the number in "Real". Retests: Jan 9 to 16, about Feb 13, about Mar 13, April 1, then monthly. Mobility is the Titleist app's reassessment. Clubhead speed is on the Speed screen.</div>`;
-    h += `<div class="card"><table><tr><th>Test</th><th>First</th><th>Latest</th><th>Change</th><th>Real</th></tr>` + TESTS.map(t => {
-      const all = B.tests.filter(x => x.test === t.id && !x.del).sort((a, b) => a.date < b.date ? -1 : 1);
-      const f = all[0], l = all[all.length - 1];
-      const ch = f && l && l !== f ? l.value - f.value : null;
-      const real = ch != null && ch >= t.real(f.value);
-      return `<tr><td>${esc(t.name)}</td><td>${f ? f.value + '<div class="sub">' + esc(short(f.date)) + '</div>' : '·'}</td><td>${l && l !== f ? l.value + '<div class="sub">' + esc(short(l.date)) + '</div>' : '·'}</td><td class="${real ? 'pos' : ''}">${ch == null ? '·' : (ch > 0 ? '+' : '') + Math.round(ch * 10) / 10}</td><td class="sub">${esc(t.realTxt)}</td></tr>`;
-    }).join('') + `</table></div>`;
-    h += `<div class="card"><b>Log a test</b><label for="tsT">Test</label><select id="tsT">${TESTS.map(t => `<option value="${t.id}">${esc(t.name)} (${t.unit})</option>`).join('')}</select>
-      <label for="tsV">Result</label><input id="tsV" type="number" inputmode="decimal" step="any"><label for="tsD">Date</label><input id="tsD" type="date" value="${D}">
-      <div style="margin-top:10px"><button class="b y" id="tsSave">Save</button></div><div class="msg" id="tsMsg"></div></div>`;
-    return h;
-  }
-
   const CLUBS = ['Driver', '7-iron'];
   const SPD = [['cs', 'Club speed', 'mph'], ['bs', 'Ball speed', 'mph'], ['carry', 'Carry', 'yd']];
   function renderSpeed() {
@@ -322,6 +330,7 @@
     h += B.speedOk
       ? `<div class="card"><b class="pos">Speed block cleared by the PT (${esc(short(B.speedOk))}).</b><div class="sub">Phase 2 from Jan 18: 12 minutes before Tuesday's and Wednesday's swing sessions. Speed Toad swings count toward the 50-swing day cap. No jumps on a vertigo day.</div><div style="margin-top:8px"><button class="b" id="spLock">Undo</button></div></div>`
       : `<div class="card"><b>Speed block: locked until the PT clears it.</b><div class="sub">It starts no earlier than the Build phase (Jan 18), once the PT approves. Until then, log the speed test from a swing session (driver and 7-iron, best of 5, after warming up; counts toward the 40 balls).</div><div style="margin-top:8px"><button class="b" id="spOk">The PT cleared me</button></div></div>`;
+    h += speedProgram();
     CLUBS.forEach(c => {
       const all = B.speed.filter(x => x.club === c && !x.del).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id);
       if (!all.length) { h += `<div class="card"><b>${c}</b><div class="sub">Nothing logged yet.</div></div>`; return; }
@@ -341,9 +350,108 @@
     return h;
   }
 
+  // Speed block: Body Program v2 (Phase 2 from Jan 18, Phase 3 from Mar 1) plus Speed Toad's own rules.
+  function speedProgram() {
+    return `<details class="card" open><summary><b>The speed program</b><span class="sub">12 min</span></summary>
+      <div class="sub" style="margin:6px 0">Tuesday and Wednesday, before the swing session, only after the PT clears it. Never more than twice a week.</div>
+      <ol style="padding-left:20px;margin:6px 0">
+        <li>Warm up as for the swing session.</li>
+        <li><b>Squat jump</b>, 3 x 3. Land soft, full rest. No jumps on a vertigo day.</li>
+        <li><b>Lateral bound</b>, land and hold on the left leg, 2 x 4 each way.</li>
+        <li><b>Speed Toad</b>. Weeks 1 and 2 (from Jan 18): lightest settings, 2 rounds at about 80%. From week 3: the app's standard protocol.</li>
+        <li><b>Driver balls at full speed</b> (the last step of Speed Toad's protocol, 9 to 15 balls). Only once the PT has cleared full-speed driver swings for the elbow. Log your best club speed below.</li>
+      </ol>
+      <div class="sub">Every Speed Toad swing and every ball counts toward the day's 40 swings, so the swing session gets shorter on these days. Skip it if the legs are heavy from the gym, the elbow is 5 or higher, or you slept badly: speed work only counts when you are fresh. From Mar 1 (Phase 3): full-effort Speed Toad twice a week.</div>
+      <div class="sub" style="margin-top:6px">Sources: Golf Body Program v2 (Dec 14); Speed Toad training guidance.</div></details>`;
+  }
+
+  // ---------- Progress page (Strength, Speed, Body) ----------
+  const BODYF = [['w', 'Weight', 'lb', 0.1], ['bf', 'Body fat', '%', 0.1], ['vf', 'Visceral fat', '', 1], ['waist', 'Waist', 'in', 0.25], ['mm', 'Muscle mass', 'lb', 0.1]];
+  const r1 = v => Math.round(v * 10) / 10;
+  const sgn = v => (v > 0 ? '+' : '') + r1(v);
+  const byDate = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id;
+  function testsTable() {
+    return `<table class="prog"><tr><th>Test</th><th>First</th><th>Latest</th><th>Change</th><th>Real</th></tr>` + TESTS.map(t => {
+      const all = B.tests.filter(x => x.test === t.id && !x.del).sort(byDate);
+      const f = all[0], l = all[all.length - 1];
+      const ch = f && l && l !== f ? l.value - f.value : null;
+      const real = ch != null && ch >= t.real(f.value);
+      return `<tr><td>${esc(t.name)}</td><td>${f ? f.value : '·'}</td><td>${l && l !== f ? l.value : '·'}</td><td class="${real ? 'pos' : ''}">${ch == null ? '·' : sgn(ch)}</td><td class="sub">${esc(t.realTxt)}</td></tr>`;
+    }).join('') + `</table>`;
+  }
+  function liftsTable() {
+    const rows = Object.keys(EX).filter(id => EX[id].wt === 'lb' || EX[id].wt === 'vest').map(id => {
+      const all = B.lifts.filter(l => l.ex === id && !l.del && l.w != null).sort(byDate);
+      if (!all.length) return '';
+      const f = all[0], best = all.reduce((a, b) => (b.w > a.w ? b : a), f), l = all[all.length - 1];
+      return `<tr><td>${esc(EX[id].name.split(/[,(]/)[0])}</td><td>${f.w}</td><td>${l.w}</td><td>${best.w}</td><td class="${best.w > f.w ? 'pos' : ''}">${best.w > f.w ? sgn(best.w - f.w) : '·'}</td></tr>`;
+    }).join('');
+    return rows ? `<table class="prog"><tr><th>Lift (lb)</th><th>First</th><th>Latest</th><th>Best</th><th>Gain</th></tr>${rows}</table>` : '<div class="sub">No weights logged yet. They fill in from Strength A and B.</div>';
+  }
+  function speedSum() {
+    return CLUBS.map(c => {
+      const all = B.speed.filter(x => x.club === c && !x.del && x.cs != null).sort(byDate);
+      if (!all.length) return { c, n: 0 };
+      return { c, n: all.length, first: all[0].cs, last: all[all.length - 1].cs, best: Math.max(...all.map(x => x.cs)) };
+    });
+  }
+  function bodyRows() { return B.body.filter(x => !x.del).sort(byDate); }
+  function renderProgress() {
+    const pg = $('pgRoot'); if (!pg) return;
+    const nx = RETESTS.find(r => r[0] >= today());
+    const sp = speedSum(), dr = sp[0], br = bodyRows();
+    // KPI tiles
+    const kS = $('kpiS'), kB = $('kpiB');
+    if (kS) kS.innerHTML = dr.n ? `<div class="kl">Driver speed</div><div class="kv">${dr.best}</div><div class="ks">best mph · latest ${dr.last}</div>` : `<div class="kl">Driver speed</div><div class="kv">·</div><div class="ks">log on the Speed screen</div>`;
+    const lw = [...br].reverse().find(x => x.w != null), fw = br.find(x => x.w != null);
+    const lwa = [...br].reverse().find(x => x.waist != null), fwa = br.find(x => x.waist != null);
+    if (kB) kB.innerHTML = lw ? `<div class="kl">Weight</div><div class="kv">${lw.w}</div><div class="ks">${fw !== lw ? sgn(lw.w - fw.w) + ' lb' : 'lb'}${lwa ? ' · waist ' + lwa.waist + (fwa !== lwa ? ' (' + sgn(lwa.waist - fwa.waist) + ')' : '') : ''}</div>` : `<div class="kl">Weight</div><div class="kv">·</div><div class="ks">log in Body below</div>`;
+    let h = `<details class="sec"><summary>Strength<span class="ss">Next test: ${esc(nx ? short(nx[0]) : 'monthly')}</span></summary><div class="inner">
+      <div class="sub" style="margin-bottom:8px"><b style="color:var(--ink)">Workout logs</b> are what you lift each session; they set next week's weights. <b style="color:var(--ink)">Tests</b> are a fixed check every 4 weeks (next: ${esc(nx ? nx[1] : 'monthly')}) that shows whether the program is working. A change only counts once it beats "Real".</div>
+      <div class="card">${liftsTable()}</div>
+      <div class="card"><b>Tests</b>${testsTable()}<div class="sub" style="margin-top:6px">Mobility is the Titleist app's reassessment. Clubhead speed is in Speed.</div></div>
+      <div class="card"><b>Log a test</b><label for="tsT">Test</label><select id="tsT">${TESTS.map(t => `<option value="${t.id}">${esc(t.name)} (${t.unit})</option>`).join('')}</select>
+      <label for="tsV">Result</label><input id="tsV" type="number" inputmode="decimal" step="any"><label for="tsD">Date</label><input id="tsD" type="date" value="${today()}">
+      <div style="margin-top:10px"><button class="b y" id="tsSave">Save</button></div><div class="msg" id="tsMsg"></div></div></div></details>`;
+    h += `<details class="sec"><summary>Speed<span class="ss">${dr.n ? 'Driver best ' + dr.best : B.speedOk ? 'Cleared' : 'Locked'}</span></summary><div class="inner">
+      <table class="prog"><tr><th>Club speed (mph)</th><th>First</th><th>Latest</th><th>Best</th><th>Change</th></tr>${sp.map(x => x.n ? `<tr><td>${x.c}</td><td>${x.first}</td><td>${x.last}</td><td>${x.best}</td><td class="${x.last - x.first >= 3 ? 'pos' : ''}">${x.n > 1 ? sgn(x.last - x.first) : '·'}</td></tr>` : `<tr><td>${x.c}</td><td colspan="4" class="sub">Nothing logged yet</td></tr>`).join('')}</table>
+      <div class="sub" style="margin-top:6px">Counts as real at +3 mph. The speed block is ${B.speedOk ? 'cleared by the PT' : 'locked until the PT clears it'}.</div>
+      <div style="margin-top:10px"><button class="b y" data-gospeed="1">Speed program and logging ›</button></div></div></details>`;
+    h += `<details class="sec"><summary>Body<span class="ss">${lw ? esc(short(lw.date)) : 'Weekly weigh-in'}</span></summary><div class="inner">
+      ${br.length ? `<table class="prog"><tr><th></th><th>First</th><th>Latest</th><th>Change</th></tr>${BODYF.map(([k, n, u]) => {
+        const a = br.filter(x => x[k] != null); if (!a.length) return '';
+        const f = a[0], l = a[a.length - 1];
+        return `<tr><td>${n}${u ? ' <span class="sub">' + u + '</span>' : ''}</td><td>${f[k]}</td><td>${l !== f ? l[k] : '·'}</td><td>${l !== f ? sgn(l[k] - f[k]) : '·'}</td></tr>`;
+      }).join('')}</table>
+      <div class="sub" style="margin-top:6px">${br.length} weigh-ins, ${esc(short(br[0].date))} to ${esc(short(br[br.length - 1].date))}. Weight up with the waist flat or down reads as water, not fat.</div>` : '<div class="sub">Nothing logged yet. Sunday weigh-in: the Arboleaf numbers and a tape-measure waist.</div>'}
+      <div class="card"><b>Log a weigh-in</b><div class="sub">From the Arboleaf scale, Sunday morning. Leave any blank.</div>
+      <div class="exrow">${BODYF.map(([k, n, u]) => `<div><label for="bd_${k}">${n}${u ? ' (' + u + ')' : ''}</label><input id="bd_${k}" type="number" inputmode="decimal" step="any"></div>`).join('')}</div>
+      <label for="bdD">Date</label><input id="bdD" type="date" value="${today()}">
+      <div style="margin-top:10px"><button class="b y" id="bdSave">Save</button></div><div class="msg" id="bdMsg"></div></div>
+      ${br.length ? `<div class="sub" style="margin-top:8px">Recent: ${br.slice(-4).reverse().map(x => `${esc(short(x.date))} <button class="b" data-bddel="${x.id}" style="min-height:28px;padding:0 8px" aria-label="Delete ${esc(short(x.date))}">×</button>`).join(' ')}</div>` : ''}</div></details>`;
+    const open = [...pg.querySelectorAll('details.sec')].map(d => d.open);
+    pg.innerHTML = h;
+    pg.querySelectorAll('details.sec').forEach((d, i) => { if (open[i]) d.open = true; });
+    $('tsSave').addEventListener('click', () => {
+      const v = parseFloat($('tsV').value);
+      if (Number.isNaN(v)) { $('tsMsg').textContent = 'Enter a result.'; return; }
+      const now = Date.now();
+      B.tests.push({ id: now, u: now, date: $('tsD').value || today(), test: $('tsT').value, value: v });
+      save(); render(); $('tsMsg').textContent = 'Saved.';
+    });
+    $('bdSave').addEventListener('click', () => {
+      const e = {}; let any = false;
+      BODYF.forEach(([k]) => { const v = parseFloat($('bd_' + k).value); e[k] = Number.isNaN(v) ? null : v; if (e[k] != null) any = true; });
+      if (!any) { $('bdMsg').textContent = 'Enter at least one number.'; return; }
+      const now = Date.now(); Object.assign(e, { id: now, u: now, date: $('bdD').value || today() });
+      B.body.push(e); save(); render(); $('bdMsg').textContent = 'Saved.';
+    });
+  }
+
   function render() {
+    renderProgress();
     const root = $('bdRoot'); if (!root) return;
-    root.innerHTML = VIEW === 'main' ? renderMain() : VIEW === 'ses' ? renderSession() : VIEW === 'speed' ? renderSpeed() : renderTests();
+    root.innerHTML = VIEW === 'main' ? renderMain() : VIEW === 'ses' ? renderSession() : VIEW === 'speed' ? renderSpeed() : renderMain();
     const ok = $('spOk'), lk = $('spLock'), ss = $('spSave');
     if (ok) ok.addEventListener('click', () => { B.speedOk = today(); save(); render(); });
     if (lk) lk.addEventListener('click', () => { B.speedOk = null; save(); render(); });
@@ -354,20 +462,15 @@
       const now = Date.now(); Object.assign(e, { id: now, u: now, date: $('spD').value || D });
       B.speed.push(e); save(); render(); $('spMsg').textContent = 'Saved.';
     });
-    const ts = $('tsSave');
-    if (ts) ts.addEventListener('click', () => {
-      const v = parseFloat($('tsV').value);
-      if (Number.isNaN(v)) { $('tsMsg').textContent = 'Enter a result.'; return; }
-      const now = Date.now();
-      B.tests.push({ id: now, u: now, date: $('tsD').value || D, test: $('tsT').value, value: v });
-      save(); render(); $('tsMsg').textContent = 'Saved.';
-    });
   }
 
   document.addEventListener('click', ev => {
-    const root = $('bdRoot'); if (!root || !root.contains(ev.target)) return;
+    const root = $('bdRoot'), pg = $('pgRoot');
+    if (!(root && root.contains(ev.target)) && !(pg && pg.contains(ev.target))) return;
     const t = ev.target.closest('button'); if (!t) return;
     const ds = t.dataset;
+    if (ds.gospeed) { if (window.show) window.show('today'); VIEW = 'speed'; render(); window.scrollTo(0, 0); return; }
+    if (ds.bddel) { const x = B.body.find(s => String(s.id) === ds.bddel); if (x) { x.del = true; x.u = Date.now(); save(); render(); } return; }
     if (ds.spdel) { const x = B.speed.find(s => String(s.id) === ds.spdel); if (x) { x.del = true; x.u = Date.now(); save(); render(); } return; }
     if (ds.nav) { D = +ds.nav === 0 ? today() : addDays(D, +ds.nav); render(); return; }
     if (ds.round) { const x = day(D), n = +ds.round; x.done.round = (x.done.round === n || (n === 18 && x.done.round === true)) ? false : n; touch(D); save(); render(); return; }
