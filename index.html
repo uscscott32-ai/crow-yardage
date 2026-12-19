@@ -98,6 +98,9 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .plan .hz{color:#9fd3ff;margin-top:2px}.plan:empty{display:none}
 @media (max-height:760px){.why{display:none}.plan{font-size:12px;padding:4px 8px}.c .pl{font-size:32px}.c{padding:6px}.top{padding:4px 0}#gps{font-size:11px;margin-top:2px}.mapw{min-height:120px}}
 .quote{text-align:center;font-size:13px;font-style:italic;color:var(--y);margin-top:5px;letter-spacing:.2px}.noq .quote{display:none}
+.hcpc{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--y);border-radius:14px;padding:10px 12px;margin-top:10px;color:var(--ink)}
+.hcpc .hl{display:flex;align-items:center;gap:14px}.hcpc .hv{font-size:46px;font-weight:900;color:var(--y);line-height:1;font-variant-numeric:tabular-nums}.hcpc .ht{font-size:15px;color:var(--mute)}.hcpc .ht b{color:var(--ink);font-size:17px}
+.hcpc input{font-size:18px;width:90px;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 #gr{display:none}.grOn #gr{display:inline-block}.posted #gr{display:none!important}
 
 </style></head><body>
@@ -127,6 +130,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 <section class="pr hm" id="home">
 <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Caddie 9.9</h2><button id="setb" aria-label="Settings">⚙︎ Settings</button></div>
 <div class="gps">Crow Canyon CC · par 69</div>
+<div id="hmhcp"></div>
 <div id="hmround"></div>
 <button id="hmyd" style="width:100%;margin-top:8px">Yardages only (no scorecard)</button>
 <div id="hmavg"></div>
@@ -618,6 +622,27 @@ function planDraw(){const el=$("plan");if(!el)return;const hole=COURSE.find(h=>h
  const hz=hazards(hole,from).map(h=>`${h.k==="water"?"Water":"Bunker"}${h.s?" "+h.s:""} <b>${h.r}</b> to reach, <b>${h.c}</b> to carry`).join(" · ");
  el.innerHTML=(pl?pl.filter(x=>x).map(x=>`<div>${x}</div>`).join(""):"")+(hz?`<div class="hz">${hz}${me?"":" (from the tee)"}</div>`:"")}
 
+/* ===== Handicap Index: shared with Grind 9.9 through data/body.json (field hcp; newest update wins) ===== */
+const HCP0={v:14.3,low:11.4,date:"2026-12-16",u:1};let hEdit=false;
+const hcpGet=()=>ld("cy_hcp",null)||HCP0;
+function hcpHTML(){const c=hcpGet(),gap=Math.round((c.v-9.9)*10)/10,dt=c.date?new Date(c.date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}):"";
+ if(hEdit)return`<div class="hcpc"><b>Update Handicap Index</b><div class="gps">From the GHIN app. Grind 9.9 shows the same number.</div>
+  <div class="row" style="margin:8px 0">Index <input id="hcV" type="number" inputmode="decimal" step="0.1" value="${c.v}"> Low <input id="hcL" type="number" inputmode="decimal" step="0.1" value="${c.low??""}"></div>
+  <div class="row"><button id="hcS" style="background:var(--y);color:#10231a;font-weight:800;flex:1">Save</button><button id="hcX" style="flex:1">Cancel</button></div></div>`;
+ return`<button class="hcpc" id="hcE"><div class="hl"><span class="hv">${c.v.toFixed(1)}</span><span class="ht">Handicap Index<br><b>${gap>0?gap.toFixed(1)+" to go to 9.9":"Under 9.9. Goal met"}</b></span></div>
+  <div class="gps">Low ${c.low!=null?Number(c.low).toFixed(1):"·"} · goal 9.9 · updated ${dt} · tap to update</div></button>`}
+function hcpDraw(){$("hmhcp").innerHTML=hcpHTML()}
+async function bodyGet(){const r=await fetch(`https://api.github.com/repos/${cRepo()}/contents/data/body.json?t=${Date.now()}`,{headers:{Authorization:"Bearer "+cKey(),Accept:"application/vnd.github+json"},cache:"no-store"});
+ if(r.status===404)return{d:null,sha:null};if(!r.ok)throw new Error("GitHub "+r.status);const m=await r.json();return{d:JSON.parse(decodeURIComponent(escape(atob(m.content.replace(/\n/g,""))))),sha:m.sha}}
+async function hcpPull(){if(!cKey())return;try{const{d}=await bodyGet();const h=d&&d.hcp,l=ld("cy_hcp",null);if(h&&(!l||(h.u||0)>(l.u||0))){sv0("cy_hcp",h);hcpDraw()}else if(l&&(!h||(l.u||0)>(h.u||0)))hcpPush()}catch(e){}}
+async function hcpPush(){if(!cKey())return;const l=ld("cy_hcp",null);if(!l)return;
+ for(let a=0;a<2;a++){try{const{d,sha}=await bodyGet();const o=d||{kind:"crow-body",v:1,days:{},lifts:[],tests:[],speed:[],speedOk:null};if(o.hcp&&(o.hcp.u||0)>=(l.u||0))return;o.hcp=l;
+  const r=await fetch(`https://api.github.com/repos/${cRepo()}/contents/data/body.json`,{method:"PUT",headers:{Authorization:"Bearer "+cKey(),Accept:"application/vnd.github+json"},body:JSON.stringify({message:"Handicap Index (Caddie 9.9)",content:btoa(unescape(encodeURIComponent(JSON.stringify(o,null,1)))),sha:sha||undefined})});
+  if(r.ok||(r.status!==409&&r.status!==422))return}catch(e){return}}}
+$("hmhcp").onclick=e=>{const id=e.target.closest("button")?.id;if(id==="hcE"){hEdit=true;hcpDraw()}else if(id==="hcX"){hEdit=false;hcpDraw()}
+ else if(id==="hcS"){const v=parseFloat($("hcV").value),lo=parseFloat($("hcL").value);if(!(v>-10&&v<55))return;const d=new Date();
+  sv0("cy_hcp",{v,low:Number.isNaN(lo)?null:lo,date:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`,u:Date.now()});hEdit=false;hcpDraw();hcpPush()}};
+
 /* ===== Front page ===== */
 function avgHTML(){const rs=hist.filter(r=>r.s);if(!rs.length)return"";
  const one=r=>{const t=tally(r.s,ALL);return{n:t.n,d:t.sc-t.p}};
@@ -626,7 +651,7 @@ function avgHTML(){const rs=hist.filter(r=>r.s);if(!rs.length)return"";
  const best=rs.filter(r=>tally(r.s,ALL).n===18).map(r=>tally(r.s,ALL).sc);const b9=rs.map(r=>[tally(r.s,F9),tally(r.s,B9)]).flat().filter(t=>t.n===9).map(t=>t.sc);
  return `<div class="tot"><h3 style="margin:0 0 4px">Scoring average</h3>${blk(rs.slice(0,5),"Last 5 rounds")}${rs.length>5?blk(rs.slice(0,20),"Last 20 rounds"):""}
  <div class="gps">Nine-hole rounds count as half a round: the average is strokes over par per hole, times 18.${best.length?` Best 18: ${Math.min(...best)}.`:""}${b9.length?` Best nine: ${Math.min(...b9)}.`:""}</div></div>`}
-function homeDraw(){syncNote();const t=rnd?tally(rnd.s,ALL):null;
+function homeDraw(){syncNote();if(!hEdit)hcpDraw();const t=rnd?tally(rnd.s,ALL):null;
  $("hmround").innerHTML=rnd?`<button class="go" id="hmres">Resume round</button><div class="gps" style="margin-top:4px">${rnd.tee||tee} tees · started ${rnd.t0?tstr(rnd.t0):""} · ${t.n} holes scored · next to score: hole ${nextH()}</div>`:`<button class="go" id="hmgo">Start round</button>`;
  $("hmavg").innerHTML=avgHTML();
  $("hmhist").innerHTML=hist.length?`<h3>Recent rounds</h3>`+hist.slice(0,15).map((r,i)=>{const t=r.s?tally(r.s,ALL):{sc:r.sc,p:r.p,n:r.n},dbl=r.s?Object.entries(r.s).filter(([h,v])=>v-PAR[h]>=2).length:r.dbl;
@@ -638,12 +663,12 @@ $("hmround").onclick=e=>{if(e.target.id==="hmres"){goCourse()}else if(e.target.i
 $("hmhist").onclick=e=>{const d=e.target.closest("[data-i]");if(!d)return;const r=hist[+d.dataset.i];if(!r||!r.s)return;hv=r;hvH=null;delArm=0;$("hvdel").textContent="Delete this round";ended=null;spDraw();$("sp").classList.add("on")};
 // closing the round sheet: back to the course if a round is running, else refresh the front page
 document.querySelectorAll(".spx").forEach(b=>b.addEventListener("click",()=>{if($("home").classList.contains("on"))homeDraw()}));
-cloudStart().then(()=>{if(rnd&&!$("home").classList.contains("on"))draw()});
+hcpPull();cloudStart().then(()=>{if(rnd&&!$("home").classList.contains("on"))draw()});
 if(!rnd)goHome();else if(rnd.t1){ended=rnd;spDraw();$("sp").classList.add("on")}
 scChip();
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-19h";
+const APPVER="2026-12-19i";
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v))}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
