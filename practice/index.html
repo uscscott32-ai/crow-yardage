@@ -357,7 +357,7 @@ render(); pull();
 <script src="body.js?v=3"></script>
 <script>
 // Auto-update: the home-screen app keeps old files, so reload when version.txt is newer than this page.
-const APPVER = '2026-12-19c';
+const APPVER = '2026-12-19d';
 async function checkVer() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();

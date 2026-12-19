@@ -24,7 +24,7 @@
     boots: 'Rest, compression boots', weigh: 'Weigh-in and waist', review: 'Sunday review',
     pt: 'PT exercises', mob: '8-minute mobility', shake: 'Shake by 3 pm', protein: '35 g protein at dinner', meals: 'Meals logged'
   };
-  const DAILY = ['pt', 'mob', 'shake', 'protein', 'meals'];
+  const DAILY = ['pt', 'shake', 'protein']; // Dec 19 (Scott): mobility and daily meal log cut
   const PLAN = { // Body Program v2, "The week"
     Mon: { items: ['tbody', 'strA', 'sg'], note: 'Short game at Crow (course closed). No full swings.' },
     Tue: { items: ['tbody', 'tswing'], note: '40 balls. Cold-start five with the towel first.' },
@@ -39,7 +39,7 @@
   const TARGETS = [
     { k: ['tbody'], n: 4, name: 'Titleist body' }, { k: ['strA', 'strB'], n: 2, name: 'Strength' },
     { k: ['tswing'], n: 2, name: 'Swing' }, { k: ['sg'], n: 2, name: 'Short game' }, { k: ['round'], n: 2, name: 'Rounds' },
-    { k: ['pt'], n: 7, name: 'PT exercises' }, { k: ['mob'], n: 7, name: 'Mobility' }, { k: ['shake'], n: 7, name: 'Shake' },
+    { k: ['pt'], n: 7, name: 'PT exercises' }, { k: ['shake'], n: 7, name: 'Shake' },
     { k: ['protein'], n: 7, name: 'Protein at dinner' }
   ];
 
