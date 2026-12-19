@@ -649,7 +649,7 @@ $("spnext").onclick=()=>{const o=order();scH=o[(o.indexOf(scH)+1)%18];spDraw()};
 $("hide").onclick=()=>{showRun=!showRun;sv("cy_showrun",showRun);spDraw()};
 $("fin").onclick=()=>{const ms=missing();if(ms.length&&Date.now()-finArm>6000){finArm=Date.now();$("fin").textContent=`Hole ${ms.join(", ")} has no score. Tap again to end anyway`;return}finArm=0;$("fin").textContent="End round";trackDist();rnd.t1=Date.now();svR();ended=rnd;discArm=0;$("rdisc").textContent="Exit without saving";spDraw()};
 let discArm=0;
-function closeRound(){rnd=null;sv("cy_round",null);ended=null;$("sp").classList.remove("on");scChip();goHome()}
+function closeRound(){if(rnd&&rid(rnd)){const c=ld("cy_closed",[]);c.push(rid(rnd));sv0("cy_closed",c.slice(-50))}rnd=null;sv("cy_round",null);ended=null;$("sp").classList.remove("on");scChip();goHome()}
 $("rsave").onclick=()=>{const r=ended;if(tally(r.s,ALL).n){delete r.last;delete r.pr;hist.unshift(r);hist=hist.slice(0,40);sv("cy_hist",hist);sv("cy_last_round",r)}closeRound()};
 $("rdisc").onclick=()=>{if(Date.now()-discArm>5000){discArm=Date.now();$("rdisc").textContent="Tap again: this round will not be saved";return}closeRound()};
 $("endb").onclick=()=>{ended=null;hv=null;padMore=false;scH=null;finArm=0;$("fin").textContent="End round";spDraw();$("sp").classList.add("on");$("fin").click()};
@@ -704,7 +704,7 @@ function mergeIn(d){if(!d)return false;let ch=false;const del=new Set([...ld("cy
  const have=new Set(hist.map(rid));(d.hist||[]).forEach(r=>{const id=rid(r);if(id&&!have.has(id)&&!del.has(id)){hist.push(r);have.add(id);ch=true}});
  const n0=hist.length;hist=hist.filter(r=>!del.has(rid(r)));if(hist.length!==n0)ch=true;
  if(ch){hist.sort((a,b)=>(b.t1||b.t0||0)-(a.t1||a.t0||0));hist=hist.slice(0,200);sv0("cy_hist",hist)}
- if(!rnd&&d.round&&d.round.t0&&!del.has(rid(d.round))&&!d.round.t1&&Date.now()-(d.round.ts||d.round.t0)<6*3600e3){rnd=d.round;sv0("cy_round",rnd);ch=true}
+ if(!rnd&&d.round&&d.round.t0&&!del.has(rid(d.round))&&!have.has(rid(d.round))&&!ld("cy_closed",[]).includes(rid(d.round))&&!d.round.t1&&Date.now()-(d.round.ts||d.round.t0)<6*3600e3){rnd=d.round;sv0("cy_round",rnd);ch=true}
  if(localStorage.getItem("cy_carries")==null&&d.settings&&d.settings.cy_carries){Object.entries(d.settings).forEach(([k,v])=>sv0(k,v));ch=true;if(!sessionStorage.getItem("cy_rs")){sessionStorage.setItem("cy_rs","1");setTimeout(()=>location.reload(),300)}}
  return ch}
 async function cloudPush(){if(!cKey()||cBusy)return;cBusy=true;clearTimeout(cTimer);cTimer=0;
