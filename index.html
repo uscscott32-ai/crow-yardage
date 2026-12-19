@@ -125,6 +125,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 <button id="hmyd" style="width:100%;margin-top:8px">Yardages only (no scorecard)</button>
 <div id="hmavg"></div>
 <div id="hmhist"></div>
+<p class="gps" id="hmsync"></p>
 </section>
 <dialog id="set"><h2 style="margin-top:0">Settings</h2><h3>Your carries</h3>
 <p class="gps">Stock-temperature carries (°F below). Saved on this phone only.</p>
@@ -211,7 +212,7 @@ function teePt(hole){const ln=hole.line,y=TEES[tee][hole.h-1],g=centroid(hole.gr
  const Lg=L+dist(ln[ln.length-1],g);let s=Math.max(0,Lg-y);for(let i=0;i<seg.length;i++){if(s<=seg[i]){const t=s/seg[i];return[ln[i][0]+(ln[i+1][0]-ln[i][0])*t,ln[i][1]+(ln[i+1][1]-ln[i][1])*t]}s-=seg[i]}return ln[ln.length-1]}
 
 const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}};
-const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}if(typeof cloudMark==="function")cloudMark(k)};
 let tee=ld("cy_tee","Red");if(!TEES[tee])tee="Red";
 let carries=ld("cy_carries",Object.fromEntries(CLUBS)),base=ld("cy_base",70);
 let pos=null,acc=null,wx=null,cur=ld("cy_hole",1),auto=true;
@@ -532,7 +533,7 @@ $("hvpad").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.data
 $("hvclr").onclick=()=>{delete hv.s[hvH];sv("cy_hist",hist);hvH=null;hvDraw()};
 const hvOut=()=>{hv=null;if($("home").classList.contains("on")){$("sp").classList.remove("on");homeDraw()}else spDraw()};
 $("hvback").onclick=hvOut;
-$("hvdel").onclick=()=>{if(Date.now()-delArm>5000){delArm=Date.now();$("hvdel").textContent="Tap again to delete";return}hist=hist.filter(r=>r!==hv);sv("cy_hist",hist);hvOut()};
+$("hvdel").onclick=()=>{if(Date.now()-delArm>5000){delArm=Date.now();$("hvdel").textContent="Tap again to delete";return}{const id=hv.t0||hv.t1;if(id){const dl=ld("cy_del",[]);dl.push(id);sv("cy_del",dl.slice(-200))}}hist=hist.filter(r=>r!==hv);sv("cy_hist",hist);hvOut()};
 $("undo").onclick=()=>{rnd.t1=null;svR();ended=null;$("sp").classList.remove("on");$("home").classList.remove("on");draw()};
 function setTee(t){if(!TEES[t])return;tee=t;sv("cy_tee",tee);document.querySelectorAll(".teesel").forEach(x=>x.value=tee);draw()}
 document.querySelectorAll(".teesel").forEach(x=>{x.innerHTML=Object.keys(TEES).map(k=>`<option value="${k}">${k} (${TEES[k].reduce((a,b)=>a+b,0)} yds)</option>`).join("");x.value=tee;x.onchange=()=>setTee(x.value)});
@@ -562,6 +563,37 @@ async function sgShow(r){const el=$("hvsg");if(!r.t0&&!r.t1){el.innerHTML="";ret
  <table class="card" style="font-size:16px"><tr><th style="text-align:left">Area</th><th>This round</th>${n<18?"<th>Per 18</th>":""}</tr>${row("<b>Total</b>",t.all)}${row("Tee",t.T)}${row("Approach",t.A)}${row("Short game",t.S)}${row("Putting",t.P)}</table></div>`}
 
 $("ghkey").value=ld("cy_ghkey","");$("ghkey").onchange=()=>{sv("cy_ghkey",$("ghkey").value.trim());localStorage.removeItem("cy_slim")};
+/* ===== Backup: rounds, the round in progress and settings saved to data/caddie.json in the private data repo ===== */
+const CK=["cy_hist","cy_round","cy_del","cy_carries","cy_base","cy_tee","cy_stimp","cy_bmul","cy_gr","cy_showrun","cy_h0"];
+let cTimer=0,cDue=0,cBusy=false,cReady=false;
+const cKey=()=>ld("cy_ghkey","")||GLS("tok"),cRepo=()=>GLS("repo")||"uscscott32-ai/crow-practice-data";
+const rid=r=>r.t0||r.t1||null;
+function cloudMark(k){if(!CK.includes(k)||!cReady||k==="cy_slim")return;sv0("cy_dirty",true);const due=Date.now()+(k==="cy_round"?90000:4000);if(!cTimer||due<cDue){clearTimeout(cTimer);cDue=due;cTimer=setTimeout(()=>{cTimer=0;cloudPush()},due-Date.now())}syncNote()}
+function sv0(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+async function cGet(){const r=await fetch(`https://api.github.com/repos/${cRepo()}/contents/data/caddie.json?t=${Date.now()}`,{headers:{Authorization:"Bearer "+cKey(),Accept:"application/vnd.github+json"},cache:"no-store"});
+ if(r.status===404)return{d:null,sha:null};if(!r.ok)throw new Error("GitHub "+r.status);const m=await r.json();return{d:JSON.parse(decodeURIComponent(escape(atob(m.content.replace(/\n/g,""))))),sha:m.sha}}
+function snap(){const o={v:1,saved:new Date().toISOString(),hist,round:rnd,del:ld("cy_del",[]),settings:{}};CK.slice(3).forEach(k=>{const v=localStorage.getItem(k);if(v!=null)o.settings[k]=JSON.parse(v)});return o}
+function mergeIn(d){if(!d)return false;let ch=false;const del=new Set([...ld("cy_del",[]),...(d.del||[])]);if(del.size!==ld("cy_del",[]).length){sv0("cy_del",[...del].slice(-200));ch=true}
+ const have=new Set(hist.map(rid));(d.hist||[]).forEach(r=>{const id=rid(r);if(id&&!have.has(id)&&!del.has(id)){hist.push(r);have.add(id);ch=true}});
+ const n0=hist.length;hist=hist.filter(r=>!del.has(rid(r)));if(hist.length!==n0)ch=true;
+ if(ch){hist.sort((a,b)=>(b.t1||b.t0||0)-(a.t1||a.t0||0));hist=hist.slice(0,200);sv0("cy_hist",hist)}
+ if(!rnd&&d.round&&d.round.t0&&!del.has(rid(d.round))&&Date.now()-d.round.t0<18*3600e3){rnd=d.round;sv0("cy_round",rnd);ch=true}
+ if(localStorage.getItem("cy_carries")==null&&d.settings&&d.settings.cy_carries){Object.entries(d.settings).forEach(([k,v])=>sv0(k,v));ch=true;if(!sessionStorage.getItem("cy_rs")){sessionStorage.setItem("cy_rs","1");setTimeout(()=>location.reload(),300)}}
+ return ch}
+async function cloudPush(){if(!cKey()||cBusy)return;cBusy=true;clearTimeout(cTimer);cTimer=0;
+ try{for(let a=0;a<2;a++){const{d,sha}=await cGet();mergeIn(d);const body=JSON.stringify(snap());
+  const r=await fetch(`https://api.github.com/repos/${cRepo()}/contents/data/caddie.json`,{method:"PUT",headers:{Authorization:"Bearer "+cKey(),Accept:"application/vnd.github+json"},
+   body:JSON.stringify({message:"Caddie 9.9 backup",content:btoa(unescape(encodeURIComponent(body))),sha:sha||undefined})});
+  if(r.ok){sv0("cy_dirty",false);sv0("cy_synced",Date.now());break}if(r.status!==409&&r.status!==422)throw new Error("GitHub "+r.status)}}
+ catch(e){sv0("cy_syncerr",String(e.message||e))}finally{cBusy=false;syncNote()}}
+async function cloudStart(){if(!cKey()){cReady=true;syncNote();return}
+ try{const{d}=await cGet();const ch=mergeIn(d);cReady=true;if(ch){if(typeof setTee==="function")setTee(ld("cy_tee",tee));carries=ld("cy_carries",carries);base=ld("cy_base",base);homeDraw();scChip();draw()}
+  if(ld("cy_dirty",false)||!d||ch)cloudPush();else syncNote()}catch(e){cReady=true;sv0("cy_syncerr",String(e.message||e));syncNote()}}
+function syncNote(){const el=$("hmsync");if(!el)return;if(!cKey()){el.textContent="Not backed up yet: paste your data key in Settings to save rounds off the phone.";return}
+ const t=ld("cy_synced",0),dirty=ld("cy_dirty",false);el.textContent=dirty?(cBusy?"Backing up…":"Changes waiting to back up."):t?`Backed up ${new Date(t).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}.`:"Backup ready."}
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(ld("cy_dirty",false))cloudPush()}else if(ld("cy_dirty",false))cloudPush()});
+$("set").addEventListener("close",()=>{if(cKey()&&!cReady)cloudStart();else if(cKey()&&!ld("cy_synced",0))cloudStart()});
+
 /* ===== Front page ===== */
 function avgHTML(){const rs=hist.filter(r=>r.s);if(!rs.length)return"";
  const one=r=>{const t=tally(r.s,ALL);return{n:t.n,d:t.sc-t.p}};
@@ -570,7 +602,7 @@ function avgHTML(){const rs=hist.filter(r=>r.s);if(!rs.length)return"";
  const best=rs.filter(r=>tally(r.s,ALL).n===18).map(r=>tally(r.s,ALL).sc);const b9=rs.map(r=>[tally(r.s,F9),tally(r.s,B9)]).flat().filter(t=>t.n===9).map(t=>t.sc);
  return `<div class="tot"><h3 style="margin:0 0 4px">Scoring average</h3>${blk(rs.slice(0,5),"Last 5 rounds")}${rs.length>5?blk(rs.slice(0,20),"Last 20 rounds"):""}
  <div class="gps">Nine-hole rounds count as half a round: the average is strokes over par per hole, times 18.${best.length?` Best 18: ${Math.min(...best)}.`:""}${b9.length?` Best nine: ${Math.min(...b9)}.`:""}</div></div>`}
-function homeDraw(){const t=rnd?tally(rnd.s,ALL):null;
+function homeDraw(){syncNote();const t=rnd?tally(rnd.s,ALL):null;
  $("hmround").innerHTML=rnd?`<button class="go" id="hmres">Resume round</button><div class="gps" style="margin-top:4px">${rnd.tee||tee} tees · started ${rnd.t0?tstr(rnd.t0):""} · ${t.n} holes scored · next to score: hole ${nextH()}</div>`:`<button class="go" id="hmgo">Start round</button>`;
  $("hmavg").innerHTML=avgHTML();
  $("hmhist").innerHTML=hist.length?`<h3>Recent rounds</h3>`+hist.slice(0,15).map((r,i)=>{const t=r.s?tally(r.s,ALL):{sc:r.sc,p:r.p,n:r.n},dbl=r.s?Object.entries(r.s).filter(([h,v])=>v-PAR[h]>=2).length:r.dbl;
@@ -582,11 +614,12 @@ $("hmround").onclick=e=>{if(e.target.id==="hmres"){goCourse()}else if(e.target.i
 $("hmhist").onclick=e=>{const d=e.target.closest("[data-i]");if(!d)return;const r=hist[+d.dataset.i];if(!r||!r.s)return;hv=r;hvH=null;delArm=0;$("hvdel").textContent="Delete this round";ended=null;spDraw();$("sp").classList.add("on")};
 // closing the round sheet: back to the course if a round is running, else refresh the front page
 document.querySelectorAll(".spx").forEach(b=>b.addEventListener("click",()=>{if($("home").classList.contains("on"))homeDraw()}));
+cloudStart().then(()=>{if(rnd&&!$("home").classList.contains("on"))draw()});
 if(!rnd)goHome();else if(rnd.t1){ended=rnd;spDraw();$("sp").classList.add("on")}
 scChip();
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-19d";
+const APPVER="2026-12-19e";
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v))}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};

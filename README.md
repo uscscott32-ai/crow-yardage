@@ -25,3 +25,4 @@ Weather: Open-Meteo. Course data: OpenStreetMap (ODbL). Elevation: USGS 3DEP.
 - **Speed**: club speed, ball speed and carry for driver and 7-iron; speed block shown as locked until the PT clears it.
 
 Data: `data/body.json` in the private data repo (same key as the game log), merged by day and by entry, so the Room can read it for the Sunday review. Saved on the phone first.
+- Backup: rounds, the round in progress and settings save to `data/caddie.json` in the private crow-practice-data repo (key in Settings), and restore on a fresh install.
