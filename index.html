@@ -134,6 +134,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 <div id="hmround"></div>
 <button id="hmyd" style="width:100%;margin-top:8px">Yardages only (no scorecard)</button>
 <div id="hmavg"></div>
+<div id="hmb5"></div>
 <div id="hmhist"></div>
 <p class="gps" id="hmsync"></p>
 </section>
@@ -643,6 +644,23 @@ $("hmhcp").onclick=e=>{const id=e.target.closest("button")?.id;if(id==="hcE"){hE
  else if(id==="hcS"){const v=parseFloat($("hcV").value),lo=parseFloat($("hcL").value);if(!(v>-10&&v<55))return;const d=new Date();
   sv0("cy_hcp",{v,low:Number.isNaN(lo)?null:lo,date:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`,u:Date.now()});hEdit=false;hcpDraw();hcpPush()}};
 
+
+/* ===== Big 5 averages (Shot Scope rounds, last 5) ===== */
+function big5(rs){const t={h:0,db:0,ow:0,sv:0,sc:0,pen:0,tp:0};
+ rs.forEach(r=>r.holes.forEach(h=>{const s=h.shots||[],par=h.par;t.h++;if(h.score>=par+2)t.db++;
+  // on the green within one extra shot: on (or on the fringe, within 8 yds) by stroke par-1
+  const k=s.findIndex(x=>x.lie==="green"||(x.lie!=="tee"&&x.lie!=="bunker"&&x.d*1.0936<=8));if((k<0?s.length:k)<=par-1)t.ow++;
+  // short-game save: first shot from off the green within about 30 yds, holed in 2 or fewer from there
+  const g=s.findIndex(x=>x.lie!=="green"&&x.lie!=="tee"&&x.d*1.0936<=35);if(g>=0){t.sc++;if(s.length-g<=2)t.sv++}
+  t.pen+=h.pens||0;if(s.filter(x=>x.lie==="green").length>=3)t.tp++}));return t}
+async function b5Draw(){const el=$("hmb5");let d;try{d=await slim(false)}catch(e){el.innerHTML="";return}
+ const rs=d.rounds.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,5);if(!rs.length){el.innerHTML="";return}
+ const t=big5(rs),f=18/t.h,c=ok=>`style="color:${ok?"#7fd4ff":"#ff9a8a"}"`,pc=t.sc?Math.round(100*t.sv/t.sc):0;
+ const rows=[["Doubles or worse",(t.db*f).toFixed(1),"≤ 2",t.db*f<=2],["On within 1 extra",(t.ow*f).toFixed(1),"14",t.ow*f>=14],
+  ["Saves (≈30 yds)",`${pc}%`,"35%",pc>=35],["Penalties",(t.pen*f).toFixed(1),"0",t.pen===0],["Three-putts",(t.tp*f).toFixed(1),"≤ 1",t.tp*f<=1]];
+ const met=rows.filter(r=>r[3]).length;
+ el.innerHTML=`<div class="tot"><h3 style="margin:0 0 2px">Big 5 · ${met} of 5 on goal</h3><div class="gps">Last ${rs.length} Shot Scope rounds, ${t.h} holes, since ${dstr(new Date(rs[rs.length-1].date+"T12:00").getTime())} · saves ${t.sv} of ${t.sc}</div>
+ <table class="card" style="font-size:15px"><tr><th style="text-align:left">Per 18</th><th>Avg</th><th>Goal</th></tr>${rows.map(r=>`<tr><td style="text-align:left">${r[0]}</td><td><b ${c(r[3])}>${r[1]}</b></td><td>${r[2]}</td></tr>`).join("")}</table></div>`}
 /* ===== Front page ===== */
 function avgHTML(){const rs=hist.filter(r=>r.s);if(!rs.length)return"";
  const one=r=>{const t=tally(r.s,ALL);return{n:t.n,d:t.sc-t.p}};
@@ -653,7 +671,7 @@ function avgHTML(){const rs=hist.filter(r=>r.s);if(!rs.length)return"";
  <div class="gps">Nine-hole rounds count as half a round: the average is strokes over par per hole, times 18.${best.length?` Best 18: ${Math.min(...best)}.`:""}${b9.length?` Best nine: ${Math.min(...b9)}.`:""}</div></div>`}
 function homeDraw(){syncNote();if(!hEdit)hcpDraw();const t=rnd?tally(rnd.s,ALL):null;
  $("hmround").innerHTML=rnd?`<button class="go" id="hmres">Resume round</button><div class="gps" style="margin-top:4px">${rnd.tee||tee} tees · started ${rnd.t0?tstr(rnd.t0):""} · ${t.n} holes scored · next to score: hole ${nextH()}</div>`:`<button class="go" id="hmgo">Start round</button>`;
- $("hmavg").innerHTML=avgHTML();
+ $("hmavg").innerHTML=avgHTML();b5Draw();
  $("hmhist").innerHTML=hist.length?`<h3>Recent rounds</h3>`+hist.slice(0,15).map((r,i)=>{const t=r.s?tally(r.s,ALL):{sc:r.sc,p:r.p,n:r.n},dbl=r.s?Object.entries(r.s).filter(([h,v])=>v-PAR[h]>=2).length:r.dbl;
   return `<div class="tot rr" data-i="${i}">${r.s?dstr(r.t0||r.t1):r.d}${r.tee?` · ${r.tee}`:""}: <b>${t.sc}</b> (${rel(t.sc-t.p)}) · ${t.n} holes · doubles+ ${dbl}${r.s?" ›":""}</div>`}).join(""):`<p class="gps">Your rounds will show here.</p>`}
 function goHome(){homeDraw();$("home").classList.add("on")}
@@ -668,7 +686,7 @@ if(!rnd)goHome();else if(rnd.t1){ended=rnd;spDraw();$("sp").classList.add("on")}
 scChip();
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-19i";
+const APPVER="2026-12-19j";
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v))}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
