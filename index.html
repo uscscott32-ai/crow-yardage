@@ -374,7 +374,7 @@ function draw0(){$("why").dataset.e="1";setTimeout(()=>{const c=$("club");c.clas
   const hole=COURSE.find(h=>h.h===cur);
   $("hn").textContent=cur;$("hp").textContent=hole?`Par ${hole.par} · ${TEES[tee][hole.h-1]}`:"";
   if(!COURSE.length){$("why").innerHTML="Course map not loaded yet.";return}
-  if(!pos||!hole){$("why").textContent=pos?"Hole not found.":gpsErr||"Waiting for GPS…";return}
+  if(!pos||!hole){if(!pos&&gpsErr){$("why").innerHTML=`${gpsErr} <button id="gpsTry" style="margin-top:6px">Try again</button>`}else $("why").textContent=pos?"Hole not found.":"Waiting for GPS…";return}
   const [f,m,b]=fmb(pos,hole.green),br=bear(pos,centroid(hole.green));
   const me=elevAt(hole,along(hole,pos)),ge=elevAt(hole,1e9),ft=(me!=null&&ge!=null)?ge-me:0;
   const wc=wind(br),hd=wc.head,wf=hd>0?.01*hd:.005*hd;
@@ -392,9 +392,11 @@ function onPos(p){pos=[p.coords.latitude,p.coords.longitude];acc=p.coords.accura
 // GPS: (re)start the watch at launch, on Start round, on the hole screen and on return to the app while there is no fix
 let gpsW=null,gpsErr="";
 function gpsStart(){if(!navigator.geolocation){gpsErr="This phone gives no location to web apps.";return}if(gpsW!=null)navigator.geolocation.clearWatch(gpsW);
- gpsW=navigator.geolocation.watchPosition(p=>{gpsErr="";onPos(p)},e=>{gpsErr=e.code===1?"Location is blocked for Caddie. iPhone Settings › Privacy & Security › Location Services › Safari Websites › While Using the App, then close and reopen Caddie.":"No GPS fix yet. Step into open sky; it keeps trying.";$("gps").textContent=gpsErr;if(!pos)draw()},{enableHighAccuracy:true,maximumAge:3000,timeout:20000})}
-gpsStart();
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!pos)gpsStart()});
+ gpsW=navigator.geolocation.watchPosition(p=>{gpsErr="";onPos(p)},e=>{gpsErr=e.code===1?"Location is blocked for Caddie. Check iPhone Settings › Apps › Safari › Location (Ask or Allow) and Privacy & Security › Location Services › Safari Websites (While Using), then tap Try again.":"No GPS fix yet. Step into open sky; it keeps trying.";$("gps").textContent=gpsErr;if(!pos)draw()},{enableHighAccuracy:true,maximumAge:3000,timeout:20000})}
+// Location starts after the update check, so an update reload cannot cut off the iOS location prompt (4 s fallback if offline)
+setTimeout(()=>{if(gpsW==null)gpsStart()},4000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!pos&&gpsW!=null)gpsStart()});
+document.addEventListener("click",e=>{if(e.target.id==="gpsTry"){e.stopPropagation();gpsErr="";$("why").textContent="Asking for location…";gpsStart()}},true);
 async function getWx(){try{const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=37.788&longitude=-121.960&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m&temperature_unit=fahrenheit&wind_speed_unit=mph");const j=await r.json(),c=j.current;if(!c)throw 0;wx={t:c.temperature_2m,w:c.wind_speed_10m,d:c.wind_direction_10m,g:c.wind_gusts_10m,src:"Open-Meteo"};draw()}catch(e){try{await getNws()}catch(e2){$("why").textContent="Weather unavailable; numbers show elevation only."}}}
 const CMP={N:0,NNE:22.5,NE:45,ENE:67.5,E:90,ESE:112.5,SE:135,SSE:157.5,S:180,SSW:202.5,SW:225,WSW:247.5,W:270,WNW:292.5,NW:315,NNW:337.5};
 async function getNws(){const pt=await (await fetch("https://api.weather.gov/points/37.788,-121.96")).json();const f=await (await fetch(pt.properties.forecastHourly)).json();const q=f.properties.periods[0],w=parseFloat(q.windSpeed)||0;wx={t:q.temperature,w,d:CMP[q.windDirection]??0,g:w,src:"National Weather Service"};draw()}
@@ -836,9 +838,9 @@ $("pkset").checked=pkOn();$("pkset").onchange=()=>{sv0("cy_pocket",$("pkset").ch
 $("pkidle").value=String(pkIdle());$("pkidle").onchange=()=>sv0("cy_pkidle",+$("pkidle").value);
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-19o";
-async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v))}}catch(e){}}
-checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
+const APPVER="2026-12-19p";
+async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v));return true}}catch(e){}return false}
+checkVer().then(re=>{if(!re&&gpsW==null)gpsStart()});document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
 draw();
 }
