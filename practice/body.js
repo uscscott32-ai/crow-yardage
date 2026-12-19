@@ -40,7 +40,7 @@
     { k: ['tbody'], n: 4, name: 'Titleist body' }, { k: ['strA', 'strB'], n: 2, name: 'Strength' },
     { k: ['tswing'], n: 2, name: 'Swing' }, { k: ['sg'], n: 2, name: 'Short game' }, { k: ['round'], n: 2, name: 'Rounds' },
     { k: ['pt'], n: 7, name: 'PT exercises' }, { k: ['mob'], n: 7, name: 'Mobility' }, { k: ['shake'], n: 7, name: 'Shake' },
-    { k: ['protein'], n: 7, name: 'Protein at dinner' }, { k: ['sleep'], n: 7, name: 'Sleep written' }
+    { k: ['protein'], n: 7, name: 'Protein at dinner' }
   ];
 
   // Strength A and B, Phase 1 (Dec 14 to Jan 16). wt: 'lb' weight, 'vest' vest lb (0 = bodyweight), 'none'. unit 'reps' or 'sec'.
@@ -58,6 +58,40 @@
     cr: { name: 'Calf raise (machine)', sets: 3, lo: 12, hi: 12, wt: 'lb' },
     db: { name: 'Dead bug, slow, low back flat', sets: 2, lo: 8, hi: 8, wt: 'none', each: 'each side' }
   };
+  const HOW = {
+    lp: ['Feet hip-width in the middle of the platform.', 'Lower until your knees are about 90 degrees, without your low back or hips lifting off the pad.', 'Press through the whole foot. Do not lock the knees at the top.', 'leg press proper form'],
+    ht: ['Upper back on the edge of the bench, feet flat, bar (with a pad) across the hips, or use the machine.', 'Drive through the heels and squeeze the glutes until the hips are straight. Shins vertical at the top, ribs down, chin tucked.', 'Pause 1 second at the top. Do not arch the low back to get higher.', 'hip thrust proper form'],
+    su: ['Bench about knee height or lower. Whole left foot on the bench.', 'Push through the left heel to stand up tall; the back foot only helps a little. Step down slowly.', 'All the left-leg reps, then the right. Vest only, nothing in the hands.', 'bench step up proper form'],
+    lc: ['Lie face down, pad just above the heels, knees just off the end of the bench.', 'Keep the hips pressed into the pad. Curl up smoothly.', 'Lower over 2 to 3 seconds.', 'lying leg curl proper form'],
+    pp: ['Cable at chest height. Kneel side-on to the machine on one knee, the other foot forward.', 'Hold the handle at the middle of your chest. Press it straight out, hold 2 seconds, bring it back.', 'Do not let the cable turn you toward the machine. Light weight. Ask the PT to check it once.', 'half kneeling pallof press'],
+    sp: ['Lie on your side, elbow under the shoulder, feet stacked.', 'Lift the hips so the body is a straight line from head to feet. Breathe normally.', 'Stop the set when the hips start to sag. Do both sides.', 'forearm side plank proper form'],
+    ss: ['Long stance, left foot forward, back heel up. Hold a rack or bench for balance if needed.', 'Lower straight down until the back knee nearly touches the floor. Torso tall, front knee over the middle of the foot.', 'Push up through the front foot. All the left-leg reps, then the right. Vest only, nothing in the hands.', 'split squat proper form'],
+    sl: ['One foot in the middle of the platform, the other off. Start much lighter than your two-leg weight.', 'Lower until the knee is about 90 degrees, knee in line with the toes, hips flat on the pad.', 'Press up without locking the knee. Left leg first.', 'single leg leg press proper form'],
+    be: ['Pad just below the hip crease, feet locked in, arms crossed on the chest.', 'Bend forward at the hips with a flat back, then rise until the body is a straight line. Do not arch past straight.', 'Back pain above 4: skip it. Get off the bench slowly (vertigo).', '45 degree back extension proper form'],
+    cr: ['Balls of the feet on the edge of the platform.', 'Lower the heels slowly for a full stretch, then rise as high as you can.', 'Pause 1 second at the top.', 'machine calf raise proper form'],
+    db: ['On your back, arms pointing at the ceiling, hips and knees bent at 90 degrees.', 'Press the low back flat into the floor. Slowly reach one arm back and the opposite leg out, breathing out.', 'Come back and switch sides. If the low back lifts, shorten the reach.', 'dead bug exercise proper form']
+  };
+  function showEx(id) {
+    const e = EX[id], hw = HOW[id], dd = document.getElementById('dd'), body = document.getElementById('ddBody');
+    if (!e || !dd) return;
+    const rng = e.tick ? '' : `${e.sets} x ${e.lo === e.hi ? e.hi : e.lo + ' to ' + e.hi}${e.unit === 'sec' ? ' sec' : ''}${e.each ? ' ' + e.each : ''}`;
+    body.innerHTML = `<h3>${esc(e.name)}</h3>${rng ? `<div class="sub">${esc(rng)} · from Body Program v2</div>` : ''}
+      ${hw ? `<h2>How</h2><ol>${hw.slice(0, 3).map(t => `<li>${esc(t)}</li>`).join('')}</ol>` : `<div style="margin-top:8px">${esc(e.note || '')}</div>`}
+      ${e.note && hw ? `<div class="sub">${esc(e.note)}</div>` : ''}
+      <div class="sub" style="margin-top:8px">Effort: ${esc(effort(D))} Pain at the elbow, shoulder or back during a set: stop that exercise.</div>
+      ${hw ? `<div style="margin-top:12px"><a class="b" style="display:inline-flex;align-items:center;text-decoration:none" href="https://www.youtube.com/results?search_query=${encodeURIComponent(hw[3])}" target="_blank" rel="noopener">Watch a demo on YouTube ›</a></div>` : ''}`;
+    dd.showModal(); dd.scrollTop = 0;
+  }
+  let restEnd = 0, restTimer = null;
+  function startRest() {
+    restEnd = Date.now() + 90000; clearInterval(restTimer);
+    const tickR = () => {
+      const el = document.getElementById('bdRest'); const left = Math.max(0, Math.ceil((restEnd - Date.now()) / 1000));
+      if (el) el.textContent = left ? `Rest ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Go: next set';
+      if (!left) { clearInterval(restTimer); if (navigator.vibrate) navigator.vibrate(300); }
+    };
+    tickR(); restTimer = setInterval(tickR, 500);
+  }
   const SESS = { A: ['lp', 'ht', 'su', 'lc', 'pp', 'sp', 'ub'], B: ['ss', 'sl', 'be', 'cr', 'db', 'sp', 'ub'] };
   function exFor(id, date) { // phase and lighter-week adjustments from the program
     const e = Object.assign({}, EX[id]);
@@ -78,7 +112,8 @@
 
   // ---------- Data ----------
   const KEY = 'cp_body';
-  const empty = () => ({ kind: 'crow-body', v: 1, days: {}, lifts: [], tests: [], speed: [], speedOk: null });
+  const HCP0 = { v: 14.3, low: 11.4, date: '2026-12-16', u: 1 }; // GHIN, Scott's screenshot Dec 16
+  const empty = () => ({ kind: 'crow-body', v: 1, days: {}, lifts: [], tests: [], speed: [], speedOk: null, hcp: null });
   let B; try { B = JSON.parse(localStorage.getItem(KEY)) || empty(); } catch (e) { B = empty(); }
   const day = d => B.days[d] || (B.days[d] = { t: 0, done: {} });
   const touch = d => { day(d).t = Date.now(); };
@@ -89,6 +124,7 @@
       out.days[k] = !x ? y : !y ? x : ((y.t || 0) > (x.t || 0) ? y : x);
     });
     out.speedOk = a.speedOk || b.speedOk || null;
+    out.hcp = !a.hcp ? b.hcp || null : !b.hcp ? a.hcp : ((b.hcp.u || 0) > (a.hcp.u || 0) ? b.hcp : a.hcp);
     ['lifts', 'tests', 'speed'].forEach(f => {
       const m = new Map();
       [...(a[f] || []), ...(b[f] || [])].forEach(e => { const o = m.get(e.id); if (!o || (e.u || 0) > (o.u || 0)) m.set(e.id, e); });
@@ -149,8 +185,7 @@
     const c = {};
     for (let i = 0; i < 7; i++) {
       const d = B.days[addDays(ws, i)]; if (!d) continue;
-      Object.keys(d.done || {}).forEach(k => { if (d.done[k]) c[k] = (c[k] || 0) + 1; });
-      if (d.sleep != null && d.sleep !== '') c.sleep = (c.sleep || 0) + 1;
+      Object.keys(d.done || {}).forEach(k => { const v = d.done[k]; if (v) c[k] = (c[k] || 0) + (k === 'round' && v === 9 ? 0.5 : 1); });
     }
     return c;
   }
@@ -183,16 +218,23 @@
     const ws = weekStart(D), sc = weekScore(ws);
     const w = warnings(D);
     const strK = p.items.find(k => k === 'strA' || k === 'strB');
-    let h = `<div class="dnav"><button class="b" data-nav="-1">‹</button><div><h1 style="margin:0">${D === today() ? 'Today' : esc(nice(D))}</h1><div class="sub">${esc(nice(D))}</div></div><button class="b" data-nav="1" ${D >= today() ? 'disabled' : ''}>›</button></div>`;
+    const fut = D > today();
+    let h = hcpCard();
+    h += `<div class="dnav"><button class="b" data-nav="-1">‹</button><div><h1 style="margin:0">${D === today() ? 'Today' : fut ? 'Coming up' : esc(nice(D))}</h1><div class="sub">${esc(nice(D))}</div></div><button class="b" data-nav="1" ${D >= addDays(today(), 13) ? 'disabled' : ''}>›</button></div>`;
+    if (D !== today()) h += `<div style="text-align:center;margin-bottom:6px"><button class="b" data-nav="0">Back to today</button></div>`;
+    if (fut) {
+      h += `<div class="card"><b>${esc(FULL[parse(D).getDay()])}'s plan</b><div class="sub" style="margin-bottom:4px">${esc(p.note)}</div><ul>${p.items.map(k => `<li>${esc(k === 'round' ? 'Round, walked, Shot Scope on (18, or 9 if short on time)' : ITEMS[k])}</li>`).join('')}</ul>
+        <b>Every day</b><ul>${DAILY.map(k => `<li>${esc(ITEMS[k])}</li>`).join('')}</ul><div class="sub">You can tick these off on the day.</div></div>`;
+      return h;
+    }
     h += `<div class="card"><b>Morning numbers</b> <span class="sub">(0 to 10)</span>
       <label>Elbow</label>${scale('elbow', x.elbow)}<label>Shoulder</label>${scale('shoulder', x.shoulder)}
-      <label for="bdSleep">Hours slept</label><input id="bdSleep" type="number" inputmode="decimal" step="0.25" value="${x.sleep ?? ''}" placeholder="e.g. 6.5" style="max-width:140px">
       ${w.map(t => `<div class="warn">${esc(t)}</div>`).join('')}</div>`;
     h += `<div class="card"><b>${esc(FULL[parse(D).getDay()])}'s plan</b><div class="sub" style="margin-bottom:4px">${esc(p.note)}</div>
-      ${p.items.map(k => tick(k, ITEMS[k], x.done[k])).join('')}
+      ${p.items.map(k => k === 'round' ? roundRow(x.done.round) : tick(k, ITEMS[k], x.done[k])).join('')}
       ${strK ? `<button class="b y" data-ses="${strK === 'strA' ? 'A' : 'B'}" style="margin-top:8px;width:100%">Log ${strK === 'strA' ? 'Strength A' : 'Strength B'}</button>` : ''}
       <div class="sub" style="margin-top:10px">Did something else today? Tap it:</div>
-      <div>${extras.map(k => `<button class="chip${x.done[k] ? ' on' : ''}" data-tick="${k}">${x.done[k] ? '✓ ' : ''}${esc(ITEMS[k].split(' (')[0])}</button>`).join('')}</div></div>`;
+      <div>${p.items.includes('round') ? '' : [9, 18].map(n => `<button class="chip${x.done.round === n || (n === 18 && x.done.round === true) ? ' on' : ''}" data-round="${n}">${x.done.round === n ? '✓ ' : ''}${n}-hole round</button>`).join('')}${extras.filter(k => k !== 'round').map(k => `<button class="chip${x.done[k] ? ' on' : ''}" data-tick="${k}">${x.done[k] ? '✓ ' : ''}${esc(ITEMS[k].split(' (')[0])}</button>`).join('')}</div></div>`;
     h += `<div class="card"><b>Every day</b>${DAILY.map(k => tick(k, ITEMS[k], x.done[k])).join('')}</div>`;
     h += `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Week of ${esc(short(ws))}</b><span class="big">${sc.pct}%</span></div>
       <div class="sub">Share of this week's targets done so far.</div>
@@ -200,6 +242,20 @@
       ${morningRow(ws)}</div>`;
     h += `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b" data-ses="A">Strength A</button><button class="b" data-ses="B">Strength B</button><button class="b" data-view="tests">Tests</button><button class="b" data-view="speed">Speed</button></div>`;
     return h;
+  }
+  let HEDIT = false;
+  function hcpCard() {
+    const c = B.hcp || HCP0, gap = Math.round((c.v - 9.9) * 10) / 10;
+    if (HEDIT) return `<div class="card hcp"><b>Update Handicap Index</b><div class="sub">From the GHIN app.</div>
+      <div class="exrow"><div><label>Index</label><input id="hcV" type="number" inputmode="decimal" step="0.1" value="${c.v}"></div><div><label>Low index</label><input id="hcL" type="number" inputmode="decimal" step="0.1" value="${c.low ?? ''}"></div></div>
+      <div style="margin-top:8px;display:flex;gap:8px"><button class="b y" data-hsave="1">Save</button><button class="b" data-hedit="0">Cancel</button></div></div>`;
+    return `<button class="card hcp" data-hedit="1"><div class="hl"><span class="hv">${c.v.toFixed(1)}</span><span class="ht">Handicap Index<br><b>${gap > 0 ? gap.toFixed(1) + ' to go to 9.9' : 'Under 9.9. Goal met'}</b></span></div>
+      <div class="sub">Low ${c.low != null ? Number(c.low).toFixed(1) : '·'} · updated ${esc(short(c.date))} · tap to update</div></button>`;
+  }
+  function roundRow(v) {
+    const on = !!v;
+    return `<div class="tk${on ? ' on' : ''}" style="cursor:default"><span class="bx">${on ? '✓' : ''}</span><span style="flex:1">Round, walked, Shot Scope on</span>
+      <span class="seg">${[9, 18].map(n => `<button class="sc${v === n || (n === 18 && v === true) ? ' on' : ''}" data-round="${n}">${n}</button>`).join('')}</span></div>`;
   }
   function morningRow(ws) {
     let r = '';
@@ -210,18 +266,19 @@
   function renderSession() {
     const ids = SESS[SES], e0 = exFor('lp', D);
     let h = `<div class="dnav"><button class="b" data-view="main">‹ Today</button><div><h1 style="margin:0">Strength ${SES}</h1><div class="sub">${esc(nice(D))}</div></div><span></span></div>`;
-    h += `<div class="card sub">Warm-up, 5 min: bike or treadmill 3 min easy, 10 glute bridges, 10 bodyweight squats. Get up slowly from the floor and the back-extension bench.<br>${esc(effort(D))} Pair exercise 1 with 5 and 2 with 4, rest about 90 seconds.${e0.lighter ? '<br><b>Lighter week: one set less on everything.</b>' : ''}<br>Progress: when every set reaches the top rep count with reps to spare, add 5 to 10 lb next time (vest: 10 lb). No dumbbells or bars in the hands, no bar on the back.</div>`;
+    h += `<div class="card sub">Warm-up, 5 min: bike or treadmill 3 min easy, 10 glute bridges, 10 bodyweight squats. Get up slowly from the floor and the back-extension bench.<br>${esc(effort(D))} Pair exercise 1 with 5 and 2 with 4, rest about 90 seconds.${e0.lighter ? '<br><b>Lighter week: one set less on everything.</b>' : ''}<br>Progress: when every set reaches the top rep count with reps to spare, add 5 to 10 lb next time (vest: 10 lb). No dumbbells or bars in the hands, no bar on the back. Tap an exercise name for how to do it.</div>`;
+    h += `<div class="restbar"><button class="b y" data-rest="1" id="bdRest">${restEnd > Date.now() ? 'Rest' : 'Start 90 s rest'}</button></div>`;
     ids.forEach((id, n) => {
       const e = exFor(id, D);
       if (e.tick) {
         const on = !!liftOn(id, D);
-        h += `<div class="card"><div class="exh"><b>${n + 1}. ${esc(e.name)}</b></div><div class="sub">${esc(e.note)}</div>${tick('lift:' + id, 'Done', on)}</div>`;
+        h += `<div class="card"><div class="exh"><button class="exn" data-exinfo="${id}">${n + 1}. ${esc(e.name)} <span class="sub">ⓘ</span></button></div><div class="sub">${esc(e.note)}</div>${tick('lift:' + id, 'Done', on)}</div>`;
         return;
       }
       const cur = liftOn(id, D), last = lastLift(id, D), ready = readyToAdd(id, last, D);
       const w0 = cur ? cur.w : last ? last.w : '';
       const rng = e.lo === e.hi ? e.hi : e.lo + ' to ' + e.hi;
-      h += `<div class="card ex" data-ex="${id}"><div class="exh"><b>${n + 1}. ${esc(e.name)}</b><span class="sub">${e.sets} x ${rng}${e.unit === 'sec' ? ' sec' : ''}${e.each ? ' ' + e.each : ''}</span></div>
+      h += `<div class="card ex" data-ex="${id}"><div class="exh"><button class="exn" data-exinfo="${id}">${n + 1}. ${esc(e.name)} <span class="sub">ⓘ</span></button><span class="sub">${e.sets} x ${rng}${e.unit === 'sec' ? ' sec' : ''}${e.each ? ' ' + e.each : ''}</span></div>
         ${e.note ? `<div class="sub">${esc(e.note)}</div>` : ''}
         <div class="last">${last ? `Last time (${esc(short(last.date))}): <b>${esc(setTxt(last))}</b>` : (e.wt === 'none' ? 'First time.' : 'First time: pick a weight you can do with reps to spare.')}${ready ? `<div class="pos">Every set hit ${e.hi}: add ${e.wt === 'vest' ? '10' : '5 to 10'} lb today.</div>` : ''}</div>
         <div class="exrow">${e.wt !== 'none' ? `<div><label>${e.wt === 'vest' ? 'Vest lb (0 = none)' : 'Weight lb'}</label><input class="w" type="number" inputmode="decimal" value="${w0 ?? ''}"></div>` : ''}
@@ -287,8 +344,6 @@
       const now = Date.now(); Object.assign(e, { id: now, u: now, date: $('spD').value || D });
       B.speed.push(e); save(); render(); $('spMsg').textContent = 'Saved.';
     });
-    const s = $('bdSleep');
-    if (s) s.addEventListener('change', () => { const v = s.value === '' ? null : parseFloat(s.value); day(D).sleep = v; touch(D); save(); render(); });
     const ts = $('tsSave');
     if (ts) ts.addEventListener('click', () => {
       const v = parseFloat($('tsV').value);
@@ -304,7 +359,16 @@
     const t = ev.target.closest('button'); if (!t) return;
     const ds = t.dataset;
     if (ds.spdel) { const x = B.speed.find(s => String(s.id) === ds.spdel); if (x) { x.del = true; x.u = Date.now(); save(); render(); } return; }
-    if (ds.nav) { D = addDays(D, +ds.nav); if (D > today()) D = today(); render(); return; }
+    if (ds.nav) { D = +ds.nav === 0 ? today() : addDays(D, +ds.nav); render(); return; }
+    if (ds.round) { const x = day(D), n = +ds.round; x.done.round = (x.done.round === n || (n === 18 && x.done.round === true)) ? false : n; touch(D); save(); render(); return; }
+    if (ds.hedit) { HEDIT = ds.hedit === '1'; render(); return; }
+    if (ds.hsave) {
+      const v = parseFloat($('hcV').value), low = parseFloat($('hcL').value);
+      if (Number.isNaN(v)) return;
+      B.hcp = { v, low: Number.isNaN(low) ? null : low, date: today(), u: Date.now() }; HEDIT = false; save(); render(); return;
+    }
+    if (ds.exinfo) { showEx(ds.exinfo); return; }
+    if (ds.rest) { startRest(); return; }
     if (ds.view) { VIEW = ds.view; render(); window.scrollTo(0, 0); return; }
     if (ds.ses) { SES = ds.ses; VIEW = 'ses'; render(); window.scrollTo(0, 0); return; }
     if (ds.num) { const x = day(D), v = +ds.val; x[ds.num] = x[ds.num] === v ? null : v; touch(D); save(); render(); return; }
