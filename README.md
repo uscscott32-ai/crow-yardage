@@ -15,3 +15,13 @@ Weather: Open-Meteo. Course data: OpenStreetMap (ODbL). Elevation: USGS 3DEP.
 - Wind compass next to the club box: arrow shows where the wind blows, turned to the way the phone faces (tap once to allow the compass).
 - Putt read uses `greens.js`: all 18 green surfaces pre-loaded from USGS 3DEP elevation (EPQS) on a 1.5 m grid, so a read takes well under a second and works with no signal. Off the stored greens it falls back to the live USGS service.
 
+
+## Grind 9.9: Today (body and training tracking)
+
+`practice/body.js`. Opens on **Today**: elbow and shoulder numbers (0 to 10), hours slept, the day's plan from Golf Body Program v2 (tick each session), the daily lines (PT exercises, 8-minute mobility, shake by 3 pm, 35 g protein at dinner, meals logged) and the week's score against the training-log targets. Warnings for an elbow or shoulder at 5+ and two worsening mornings.
+
+- **Strength A / B**: the program's exercises, sets and reps (phase 2 rep ranges from Jan 18, lighter week Jan 11 to 17), last time's weight and reps, "add 5 to 10 lb" when every set hit the top count.
+- **Tests**: leg press and split squat weight for 8, wall jump, side plank each side; first, latest, change, and the "counts as real" threshold.
+- **Speed**: club speed, ball speed and carry for driver and 7-iron; speed block shown as locked until the PT clears it.
+
+Data: `data/body.json` in the private data repo (same key as the game log), merged by day and by entry, so the Room can read it for the Sunday review. Saved on the phone first.
