@@ -259,7 +259,7 @@
       <label>Elbow</label>${scale('elbow', x.elbow)}<label>Shoulder</label>${scale('shoulder', x.shoulder)}
       ${w.map(t => `<div class="warn">${esc(t)}</div>`).join('')}</div>`;
     h += `<div class="card"><b>${esc(FULL[parse(D).getDay()])}'s plan</b><div class="sub" style="margin-bottom:4px">${esc(p.note)}</div>
-      ${p.items.map(k => k === 'round' ? roundRow(x.done.round) : tick(k, ITEMS[k], x.done[k])).join('')}
+      ${p.items.map(k => k === 'round' ? roundRow(x.done.round) : k === 'weigh' && weighed(D) ? tick(k, ITEMS[k], true, 'Logged in Progress, Body') : tick(k, ITEMS[k], x.done[k])).join('')}
       ${strK ? `<button class="b y" data-ses="${strK === 'strA' ? 'A' : 'B'}" style="margin-top:8px;width:100%">Log ${strK === 'strA' ? 'Strength A' : 'Strength B'}</button>` : ''}
       <div class="sub" style="margin-top:10px">Did something else today? Tap it:</div>
       <div>${p.items.includes('round') ? '' : [9, 18].map(n => `<button class="chip${x.done.round === n || (n === 18 && x.done.round === true) ? ' on' : ''}" data-round="${n}">${x.done.round === n ? '✓ ' : ''}${n}-hole round</button>`).join('')}${extras.filter(k => k !== 'round').map(k => `<button class="chip${x.done[k] ? ' on' : ''}" data-tick="${k}">${x.done[k] ? '✓ ' : ''}${esc(ITEMS[k].split(' (')[0])}</button>`).join('')}</div></div>`;
@@ -395,6 +395,7 @@
       return { c, n: all.length, first: all[0].cs, last: all[all.length - 1].cs, best: Math.max(...all.map(x => x.cs)) };
     });
   }
+  const weighed = d => B.body.some(x => !x.del && x.date === d); // a weigh-in logged for that day (by Scott or the Room) ticks the item
   function bodyRows() { return B.body.filter(x => !x.del).sort(byDate); }
   function renderProgress() {
     const pg = $('pgRoot'); if (!pg) return;
@@ -428,7 +429,7 @@
       <div class="exrow">${BODYF.map(([k, n, u]) => `<div><label for="bd_${k}">${n}${u ? ' (' + u + ')' : ''}</label><input id="bd_${k}" type="number" inputmode="decimal" step="any"></div>`).join('')}</div>
       <label for="bdD">Date</label><input id="bdD" type="date" value="${today()}">
       <div style="margin-top:10px"><button class="b y" id="bdSave">Save</button></div><div class="msg" id="bdMsg"></div></div>
-      ${br.length ? `<div class="sub" style="margin-top:8px">Recent: ${br.slice(-4).reverse().map(x => `${esc(short(x.date))} <button class="b" data-bddel="${x.id}" style="min-height:28px;padding:0 8px" aria-label="Delete ${esc(short(x.date))}">×</button>`).join(' ')}</div>` : ''}</div></details>`;
+      ${br.length ? `<div class="sub" style="margin-top:8px">Recent: ${br.slice(-4).reverse().map(x => `${esc(short(x.date))}${x.src === 'room' ? ' <span class="sub">(from screenshot)</span>' : ''} <button class="b" data-bddel="${x.id}" style="min-height:28px;padding:0 8px" aria-label="Delete ${esc(short(x.date))}">×</button>`).join(' ')}</div>` : ''}</div></details>`;
     const open = [...pg.querySelectorAll('details.sec')].map(d => d.open);
     pg.innerHTML = h;
     pg.querySelectorAll('details.sec').forEach((d, i) => { if (open[i]) d.open = true; });
