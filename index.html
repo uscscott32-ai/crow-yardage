@@ -195,7 +195,11 @@ dialog .grp{background:var(--fill)}
 .tabbar button{background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:500;color:#8E8E93;min-height:50px}
 .tabbar button.on{color:var(--y)}
 @media (max-height:760px){.c.mid .pl{font-size:64px}.c .pl{font-size:28px}.quote{font-size:15px;padding:5px 12px;margin-top:4px}.shot{padding:8px 12px}.sc{min-height:48px}}
+#pocket{position:fixed;inset:0;z-index:9999;background:#000;color:#8E8E93;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none}
+#pocket.on{display:flex}#pocket .pkin{transition:transform 1s}#pocket .pkh{font-size:20px;font-weight:600}#pocket .pkm{font-size:120px;font-weight:700;line-height:1;color:#C7C7CC;margin:6px 0}
+#pocket .pkfb{display:flex;gap:36px;justify-content:center;font-size:30px;font-weight:600}#pocket .pkfb small{display:block;font-size:13px;font-weight:400}#pocket .pkt{margin-top:28px;font-size:14px;color:#48484A}
 </style></head><body>
+<div id="pocket" aria-live="off"><div class="pkin"><div class="pkh" id="pkh"></div><div class="pkm" id="pkm"></div><div class="pkfb"><div><small>Front</small><span id="pkf"></span></div><div><small>Back</small><span id="pkb"></span></div></div><div class="pkt">Tap anywhere for the full screen</div></div></div>
 <div class="top">
  <button id="homeb" class="ic" aria-label="Home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
  <div class="hole"><button id="prev" class="ic" aria-label="Previous hole"><svg width="11" height="18" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2L2 9l7 7"/></svg></button><div class="hti"><b>Hole <span id="hn">–</span></b><span id="hp"></span></div><button id="next" class="ic" aria-label="Next hole"><svg width="11" height="18" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l7 7-7 7"/></svg></button></div>
@@ -250,6 +254,7 @@ dialog .grp{background:var(--fill)}
 <p><label>Carries measured at °F <input id="base" type="number" value="70"></label></p>
 <h3>Tees</h3><p><select class="teesel" style="font-size:16px;padding:6px;border-radius:8px"></select></p>
 <h3>Reminder line</h3><p><label class="sw"><input type="checkbox" id="qset"> Show "What is this shot asking for?" above the club</label></p>
+<h3>Pocket mode</h3><p><label class="sw"><input type="checkbox" id="pkset"> Keep the screen awake on the hole screen, dimmed to the yardages after <select id="pkidle" style="font-size:16px"><option value="15">15 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label><br><span class="gps">Needs iOS 18.4 or later. Turn the phone's brightness down a notch for the round; the side button still locks it.</span></p>
 <h3>Strokes gained data key</h3>
 <p class="gps">The same GitHub key you pasted into Grind 9.9. Each home-screen app keeps its own storage, so paste it here too. Used only to read your Shot Scope data.</p>
 <p><input id="ghkey" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%"></p>
@@ -804,8 +809,26 @@ hcpPull();cloudStart().then(()=>{if(rnd&&!$("home").classList.contains("on"))dra
 goHome();if(rnd&&rnd.t1){ended=rnd;spDraw();$("sp").classList.add("on")}
 scChip();
 
+/* ===== Pocket mode: screen stays awake on the hole screen; after a short idle it goes black with only the yardages (one tap back) ===== */
+let wl=null,pkLast=Date.now(),pkShift=0;
+const pkOn=()=>ld("cy_pocket",true),pkIdle=()=>+ld("cy_pkidle",20);
+const onHole=()=>!document.hidden&&!document.querySelector(".pr.on,dialog[open]");
+async function wlGet(){if(wl||!("wakeLock" in navigator)||document.hidden)return;try{wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>{wl=null})}catch(e){}}
+function wlDrop(){if(wl){const w=wl;wl=null;w.release().catch(()=>{})}}
+function pkFill(){const p=$("posted").checked?"r":"p";$("pkh").textContent=$("hn").textContent!=="–"?`Hole ${$("hn").textContent}`:"";$("pkm").textContent=$(p+"m").textContent;$("pkf").textContent=$(p+"f").textContent;$("pkb").textContent=$(p+"b").textContent}
+function pkWake(){pkLast=Date.now();$("pocket").classList.remove("on")}
+setInterval(()=>{const want=pkOn()&&onHole();if(want)wlGet();else{wlDrop();$("pocket").classList.remove("on");return}
+ if(Date.now()-pkLast>pkIdle()*1000){if(!$("pocket").classList.contains("on")){$("pocket").classList.add("on")}pkFill();
+  if(Date.now()-pkShift>60000){pkShift=Date.now();document.querySelector("#pocket .pkin").style.transform=`translate(${Math.round(Math.random()*40-20)}px,${Math.round(Math.random()*80-40)}px)`}}},1000);
+["pointerdown","keydown"].forEach(t=>document.addEventListener(t,()=>{pkLast=Date.now();if(pkOn()&&onHole())wlGet()},true));
+$("pocket").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();pkWake()});
+$("pocket").addEventListener("click",e=>{e.preventDefault();e.stopPropagation()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pkWake()});
+$("pkset").checked=pkOn();$("pkset").onchange=()=>{sv0("cy_pocket",$("pkset").checked);if(!$("pkset").checked)wlDrop()};
+$("pkidle").value=String(pkIdle());$("pkidle").onchange=()=>sv0("cy_pkidle",+$("pkidle").value);
+
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-19l";
+const APPVER="2026-12-19m";
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v))}}catch(e){}}
 checkVer();document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
