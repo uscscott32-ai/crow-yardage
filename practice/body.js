@@ -109,27 +109,25 @@
     { id: 'spr', name: 'Side plank, right, to failure', unit: 'sec', real: () => 15, realTxt: '+15 sec' }
   ];
   // One line a day on the Today screen. Project mottos and plain lines; no borrowed quotes.
-  const QUOTES = [
-    'Find the center of the face. Transfer it to the course. Protect the machine.',
+  const QUOTES = [ // Scott's picks, Dec 19
     'Nobody remembers the session you skipped. Your handicap does.',
-    'Boring reps, done today, beat perfect plans done someday.',
+    'Boring reps done today beat perfect plans done someday.',
     'Every bogey you save today is a shot off the index tomorrow.',
-    'The body you build in December is the swing you own in April.',
+    'The body you build today is the swing you own tomorrow.',
     'Show up. Log it. Let the numbers argue for you.',
-    'Small wins, stacked daily, are how 14 becomes 9.9.',
+    'Small wins, stacked daily, are how 9.9 becomes the standard.',
     'Practice the shot that costs you the most, not the one you like.',
-    'Protect the machine today so it is there in July.',
+    'Protect the machine today so it is there tomorrow.',
     'Discipline is choosing what you want most over what you want now.',
     'A 9.9 is built in the short game and finished in the gym.',
-    'You do not rise to your goals. You fall to your habits.',
     'The ball does not care how you feel. Be ready anyway.',
     'Twenty focused minutes beat two hours of hitting balls.',
     'One more good rep than yesterday. That is the whole plan.',
     'Score it. A game without a score is just exercise.',
-    'Be an athlete. Push the lead foot.',
+    'Be an athlete.',
     'Get on the green in one. Then make the next one easy.',
     'Strong legs, quiet mind, middle of the green.',
-    'Doubles are optional. Choose the safe shot.',
+    'Win the war on double bogeys. Choose the safe shot.',
     'Tired is a feeling. Done is a fact.'
   ];
   const quote = d => { const t = parse(d); const n = Math.floor((t - new Date(t.getFullYear(), 0, 0)) / 864e5) + t.getFullYear(); return QUOTES[n % QUOTES.length]; };
