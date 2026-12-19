@@ -348,5 +348,16 @@ fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then
 
 render(); pull();
 </script>
-<script src="body.js?v=1"></script>
+<script src="body.js?v=2"></script>
+<script>
+// Auto-update: the home-screen app keeps old files, so reload when version.txt is newer than this page.
+const APPVER = '2026-12-19b';
+async function checkVer() {
+  try {
+    const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
+    if (v && v !== APPVER && sessionStorage.getItem('gr_tried') !== v) { sessionStorage.setItem('gr_tried', v); location.replace('./?v=' + encodeURIComponent(v)); }
+  } catch (e) { /* offline: keep running */ }
+}
+checkVer(); document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVer(); });
+</script>
 </body></html>
