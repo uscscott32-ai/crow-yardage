@@ -200,17 +200,21 @@ dialog .grp{background:var(--fill)}
 #pocket .pkfb{display:flex;gap:36px;justify-content:center;font-size:30px;font-weight:600}#pocket .pkfb small{display:block;font-size:13px;font-weight:400}#pocket .pkt{margin-top:28px;font-size:14px;color:#48484A}
 .plx{display:table;margin:6px auto 0;background:var(--card);border:0;border-radius:16px;padding:6px 14px;font-size:15px;color:#A1A1A8}.plx b{color:var(--ink)}.posted .plx{display:none!important}
 #plxd table{width:100%;border-collapse:collapse;font-size:17px}#plxd td{padding:9px 4px;border-bottom:.5px solid var(--line)}#plxd td:nth-child(2){text-align:right;font-weight:700;white-space:nowrap}#plxd td small{display:block;font-size:13px;color:#8E8E93;font-weight:400}#plxd tr.tot td{border-bottom:0;font-size:20px}
+.cols .c{cursor:pointer}.cols .c.sel small{color:var(--y);font-weight:700}.cols .c.mid:not(.sel) small{color:var(--mute);font-weight:400}.cols .c.sel small::after{content:" pin"}.cols .c.mid.sel small::after{content:""}
+.club,.clubrow .club{font-size:28px;font-weight:700;color:var(--y);flex-direction:column;align-items:flex-start;line-height:1.15}.club::before{content:attr(data-l);font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}.club.long{font-size:20px}
+#pocket .pkc{font-size:30px;font-weight:700;color:#C7A500;margin-top:18px}
+#spask{display:none;margin-top:8px}#spask.on{display:flex;gap:8px}#spask button{flex:1;min-height:56px;font-weight:700}#spask .y{background:var(--y);color:#10231a}
 </style></head><body>
-<div id="pocket" aria-live="off"><div class="pkin"><div class="pkh" id="pkh"></div><div class="pkm" id="pkm"></div><div class="pkfb"><div><small>Front</small><span id="pkf"></span></div><div><small>Back</small><span id="pkb"></span></div></div><div class="pkt">Tap anywhere for the full screen</div></div></div>
+<div id="pocket" aria-live="off"><div class="pkin"><div class="pkh" id="pkh"></div><div class="pkm" id="pkm"></div><div class="pkfb"><div><small>Front</small><span id="pkf"></span></div><div><small>Back</small><span id="pkb"></span></div></div><div class="pkc" id="pkc"></div><div class="pkt">Tap anywhere for the full screen</div></div></div>
 <div class="top">
  <button id="homeb" class="ic" aria-label="Home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
  <div class="hole"><button id="prev" class="ic" aria-label="Previous hole"><svg width="11" height="18" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2L2 9l7 7"/></svg></button><div class="hti"><b>Hole <span id="hn">–</span></b><span id="hp"></span></div><button id="next" class="ic" aria-label="Next hole"><svg width="11" height="18" viewBox="0 0 11 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l7 7-7 7"/></svg></button></div>
  <button id="moreb" class="ic" aria-label="Round options"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
 </div>
 <div class="cols">
- <div class="c"><small>Front</small><div class="pl" id="pf">–</div><div class="raw" id="rf">–</div></div>
- <div class="c mid"><small>Middle</small><div class="pl" id="pm">–</div><div class="raw" id="rm">–</div></div>
- <div class="c"><small>Back</small><div class="pl" id="pb">–</div><div class="raw" id="rb">–</div></div>
+ <div class="c" data-pin="f"><small>Front</small><div class="pl" id="pf">–</div><div class="raw" id="rf">–</div></div>
+ <div class="c mid" data-pin="m"><small>Middle</small><div class="pl" id="pm">–</div><div class="raw" id="rm">–</div></div>
+ <div class="c" data-pin="b"><small>Back</small><div class="pl" id="pb">–</div><div class="raw" id="rb">–</div></div>
 </div>
 <button class="plx" id="plx" style="display:none">Plays-like <b id="plxv"></b> · why ›</button>
 <div class="quote" id="quote">What is this shot asking for?</div>
@@ -297,6 +301,7 @@ dialog .grp{background:var(--fill)}
 <div class="row" style="justify-content:space-between"><h2 id="sph">Hole –</h2><button class="spx">Close</button></div>
 <div class="gps" id="spsub"></div>
 <div class="pad" id="pad"></div>
+<div id="spask"><button id="askEnd" class="y">End round</button><button id="askGo">Continue to hole 1</button></div>
 <div class="row"><button id="spprev">‹ Prev hole</button><button id="spnext">Next hole ›</button><button id="spclr">Clear</button></div>
 <div class="tot" id="run"></div>
 <table class="card" id="card"></table>
@@ -372,21 +377,26 @@ const tempF=()=>1+0.006*((wx?.t??base)-base)/10;
 const today=c=>carries[c]; // carries at their measured temperature; temperature is in the plays-like number
 // plays-like parts for a shot of y yards: elevation (1 yd per 3 ft), wind (into +1%/mph, down -0.5%/mph), temperature (0.6% of carry per 10°F vs the carries' temperature)
 function plParts(y,ft,wf){const el=ft/3,wi=y*wf,te=y*(1/tempF()-1);return{el,wi,te,tot:Math.round(y+el+wi+te)}}
-function pick(pl){const l=CLUBS.map(([c])=>[c,today(c)]).filter(([c])=>c!=="Driver");if(pl<l[l.length-1][1]-10)return l[l.length-1][0]+" (less than full)";let k=l.filter(([,t])=>t>=pl-3).pop();return k?k[0]:l[0][0]}
-function wind(b){if(!wx)return{head:0,cross:0};const w=wx.w+(Math.max(wx.g,wx.w)-wx.w)/2,a=rad(wx.d-b);return{head:w*Math.cos(a),cross:w*Math.sin(a)}}
+// Wedge clock, carry yards, from the Round Card v3: 48° 9:00 69 · 10:00 82 · 11:00 96 · full 109; 54° 55 · 75 · 84 · 98; 58° 36 · 50 · 70 · 90. In a gap, take the swing above and aim front.
+const WCLK=[["58°","9:00",36],["58°","10:00",50],["54°","9:00",55],["48°","9:00",69],["58°","11:00",70],["54°","10:00",75],["48°","10:00",82],["54°","11:00",84],["58°","full",90],["48°","11:00",96],["54°","full",98],["48°","full",109]];
+function wedge(pl){if(pl<30)return"Around the green: putter if you can, else bump";const w=WCLK.find(x=>x[2]>=pl-2);if(!w)return null;return`${w[0]} · ${w[1]} (${w[2]})${w[2]-pl>=6?" · aim front":""}`}
+function pick(pl){if(pl<=111){const w=wedge(pl);if(w)return w}const l=CLUBS.map(([c])=>[c,today(c)]).filter(([c])=>c!=="Driver");if(pl<l[l.length-1][1]-10)return l[l.length-1][0]+" (less than full)";let k=l.filter(([,t])=>t>=pl-3).pop();return k?k[0]:l[0][0]}
+function wind(b){if(!wx)return{head:0,cross:0};const w=wx.w,a=rad(wx.d-b); // steady wind only (Dec 20: gusts made hole 18 read about 15 yds long)
+ return{head:w*Math.cos(a),cross:w*Math.sin(a)}}
 function draw(){draw0();if(typeof planDraw==="function")try{planDraw()}catch(e){}if(typeof wDraw==="function")try{wDraw()}catch(e){}if(typeof scChip==="function")try{scChip()}catch(e){}if(typeof mapDraw==="function")try{mapDraw()}catch(e){}}
 let PLX=null;
 function plxShow(){if(!PLX)return;const{y,ft,wf,hd,cross}=PLX,p=plParts(y,ft,wf),r=v=>{const n=Math.round(v);return(n>0?"+":"")+n},t=wx?Math.round(wx.t):null,x=Math.round(Math.abs(cross));
  $("plxh").textContent=p.tot;
- $("plxb").innerHTML=`<table><tr><td>Laser yards to the middle</td><td>${Math.round(y)}</td></tr>
+ $("plxb").innerHTML=`<table><tr><td>Laser yards to the ${PLX.pin==="f"?"front pin<small>Front edge + 5</small>":PLX.pin==="b"?"back pin<small>Back edge − 5</small>":"middle"}</td><td>${Math.round(y)}</td></tr>
  <tr><td>Elevation<small>${Math.abs(ft)<1?"Flat":`${Math.round(Math.abs(ft))} ft ${ft>0?"uphill":"downhill"}`}, 1 yard per 3 feet</small></td><td>${r(p.el)}</td></tr>
- <tr><td>Wind<small>${!wx?"No weather yet":Math.abs(hd)<1?"No head or tail wind":`${Math.round(Math.abs(hd))} mph ${hd>0?"into you":"behind you"} (gusts count half)`}${x>=2?`. From the ${cross>0?"right":"left"} ${x} mph: aim ${cross>0?"right":"left"}, no yards added`:""}</small></td><td>${r(p.wi)}</td></tr>
+ <tr><td>Wind<small>${!wx?"No weather yet":Math.abs(hd)<1?"No head or tail wind":`${Math.round(Math.abs(hd))} mph ${hd>0?"into you":"behind you"} (steady wind${wx.g>wx.w+3?`; gusts to ${Math.round(wx.g)} not counted`:""}${Math.abs(wf)>=.3?"; capped at 30%":""})`}${x>=2?`. From the ${cross>0?"right":"left"} ${x} mph: aim ${cross>0?"right":"left"}, no yards added`:""}</small></td><td>${r(p.wi)}</td></tr>
  <tr><td>Temperature<small>${t==null?"No weather yet":`${t}°F now, your carries are at ${base}°F (0.6% of carry per 10°F)`}</small></td><td>${r(p.te)}</td></tr>
  <tr><td>Altitude<small>Your carries were measured at home, so it is already in them</small></td><td>0</td></tr>
  <tr><td>Humidity<small>Under 1 yard, left out</small></td><td>0</td></tr>
  <tr class="tot"><td><b>Plays like</b></td><td>${p.tot}</td></tr></table>
  <p class="gps">Pieces are rounded, so they can be 1 yard off the total.</p>`;$("plxd").showModal()}
-function draw0(){$("plx").style.display="none";$("why").dataset.e="1";setTimeout(()=>{const c=$("club");c.classList.toggle("long",c.textContent.length>18)},0);
+let PIN="m",PINH=null;
+function draw0(){if(PINH!==cur){PIN="m";PINH=cur}$("plx").style.display="none";$("why").dataset.e="1";setTimeout(()=>{const c=$("club");c.classList.toggle("long",c.textContent.length>17)},0);
   document.body.classList.toggle("posted",$("posted").checked);
   const hole=COURSE.find(h=>h.h===cur);
   $("hn").textContent=cur;$("hp").textContent=hole?`Par ${hole.par} · ${TEES[tee][hole.h-1]}`:"";
@@ -394,17 +404,19 @@ function draw0(){$("plx").style.display="none";$("why").dataset.e="1";setTimeout
   if(!pos||!hole){if(!pos&&gpsErr){$("why").innerHTML=`${gpsErr} <button id="gpsTry" style="margin-top:6px">Try again</button>`}else $("why").textContent=pos?"Hole not found.":"Waiting for GPS…";return}
   const [f,m,b]=fmb(pos,hole.green),br=bear(pos,centroid(hole.green));
   const me=elevAt(hole,along(hole,pos)),ge=elevAt(hole,1e9),ft=(me!=null&&ge!=null)?ge-me:0;
-  const wc=wind(br),hd=wc.head,wf=hd>0?.01*hd:.005*hd;
+  const wc=wind(br),hd=wc.head,wf=Math.max(-.3,Math.min(.3,hd>0?.01*hd:.005*hd));
   const adj=y=>plParts(y,ft,wf).tot;
   [["f",f],["m",m],["b",b]].forEach(([k,y])=>{$("r"+k).textContent=Math.round(y);$("p"+k).textContent=adj(y)});
-  const pm=adj(m);PLX={y:m,ft,wf,hd,cross:wc.cross};const dv=pm-Math.round(m);$("plxv").textContent=(dv>=0?"+":"")+dv;$("plx").style.display="";
+  const pm0=adj(m),ty=PIN==="f"?Math.min(f+5,m):PIN==="b"?Math.max(b-5,m):m, // a front or back pin sits about 5 yds inside the edge
+ pm=adj(ty);document.querySelectorAll(".cols .c").forEach(c=>c.classList.toggle("sel",c.dataset.pin===PIN));
+  $("club").dataset.l=PIN==="m"?"Club · middle pin":`Club · ${PIN==="f"?"front":"back"} pin · plays ${pm}`;PLX={y:ty,ft,wf,hd,cross:wc.cross,pin:PIN};const dv=pm0-Math.round(m);$("plxv").textContent=(dv>=0?"+":"")+dv;$("plx").style.display="";
   $("club").textContent=pm>today("3-wood")+15?`Tee shot · ${pm} plays-like`:(k=>/3-wood|5-wood/.test(k)?`Lay up (no 3W or 5W into a green): ${pm} plays-like`:k)(pick(pm));
   const x=Math.round(Math.abs(wc.cross)),h=Math.round(hd);
   $("why").dataset.e="0";$("why").innerHTML=`Grey = laser yards. Elevation <b>${ft>=0?"+":""}${Math.round(ft/3)}</b> (${Math.round(ft)} ft) · Wind <b>${Math.abs(h)<1?"none":h>0?"into "+h+" mph":"down "+(-h)+" mph"}</b>${x>=2?` · from the ${wc.cross>0?"right":"left"} ${x} mph, aim ${wc.cross>0?"right":"left"}`:""} · ${wx?`${Math.round(wx.t)}°F`:"no weather yet"}`;
 }
 function onPos(p){pos=[p.coords.latitude,p.coords.longitude];acc=p.coords.accuracy;
   if(typeof teePrompt==="function")try{teePrompt()}catch(e){}
-  if(auto&&COURSE.length){const h=findHole(pos);if(h&&h!==cur){cur=h;sv("cy_hole",cur)}}
+  if(auto&&COURSE.length){const h=findHole(pos);if(h&&h!==cur&&!(rnd&&!rnd.t1&&rnd.s[h]!=null&&rnd.s[cur]==null)){cur=h;sv("cy_hole",cur)}}
   if(typeof trackDist==="function")try{trackDist()}catch(e){}
   $("gps").textContent=`GPS ±${Math.round(acc*Y)} yds${acc*Y>10?" (weak, wait a moment)":""}`;draw()}
 // GPS: (re)start the watch at launch, on Start round, on the hole screen and on return to the app while there is no fix
@@ -640,9 +652,9 @@ function cardHTML(s,hl,sh){const row=(hs,lab)=>{const t9=tally(s,hs);
   return `<tr><th>Hole</th>${hs.map(h=>`<th>${h}</th>`).join("")}<th>${lab}</th></tr>`+
   `<tr><th>Par</th>${hs.map(h=>`<td>${PAR[h]}</td>`).join("")}<td>${hs.reduce((a,h)=>a+PAR[h],0)}</td></tr>`+
   `<tr><th>You</th>${hs.map(h=>`<td data-h="${h}" class="${h===hl?"cur ":""}${s[h]!=null?cls(s[h],PAR[h]):""}">${s[h]!=null?mk(s[h],PAR[h]):""}</td>`).join("")}<td>${t9.n?(sh?t9.sc:"•"):""}</td></tr>`};
- return row(F9,"Out")+row(B9,"In")}
+ const t=tally(s,ALL);return row(F9,"Out")+row(B9,"In")+(sh&&t.n?`<tr><th colspan="10" style="text-align:right">Total</th><td><b>${t.sc}</b></td></tr><tr><th colspan="10" style="text-align:right">To par</th><td>${rel(t.sc-t.p)}</td></tr>`:"")}
 function show(id){["spstart","spplay","spend","sphv"].forEach(k=>$(k).style.display=k===id?"block":"none")}
-function spDraw(){if(ended){show("spend");$("final").innerHTML=finalHTML(ended);$("card2").innerHTML=cardHTML(ended.s,0,true);return}
+function spDraw(){$("spask").classList.remove("on");if(ended){show("spend");$("final").innerHTML=finalHTML(ended);$("card2").innerHTML=cardHTML(ended.s,0,true);return}
  if(hv){show("sphv");hvDraw();return}
  if(!rnd){show("spstart");$("hist").innerHTML="";return}
  show("spplay");if(scH==null)scH=nextH();const p=PAR[scH];$("sph").textContent=`Hole ${scH} · Par ${p}`;
@@ -665,7 +677,14 @@ document.querySelectorAll(".spx").forEach(b=>b.onclick=()=>{ended=null;hv=null;$
 $("scb").onclick=()=>{ended=null;padMore=false;hv=null;scH=null;finArm=0;$("fin").textContent="End round";spDraw();$("sp").classList.add("on")};
 $("go").onclick=()=>{if(!pos)gpsStart();setTee(document.querySelector("#spstart .teesel").value);const h0=+$("h0").value;sv("cy_h0",h0);scH=null;rnd={c:$("crs").value,tee,h0,t0:Date.now(),t1:null,s:{},yd:0,last:null};svR();cur=h0;auto=true;$("auto").textContent="Auto hole: on";sv("cy_hole",cur);
  if(pos)onPos({coords:{latitude:pos[0],longitude:pos[1],accuracy:acc}});$("home").classList.remove("on");$("sp").classList.remove("on");draw();scChip()};
-$("pad").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.more){padMore=true;spDraw();return}padMore=false;rnd.s[scH]=+b.dataset.n;rnd.ts=Date.now();svR();spDraw();setTimeout(()=>{$("sp").classList.remove("on");scChip()},350)};
+$("pad").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.more){padMore=true;spDraw();return}padMore=false;const h=scH;rnd.s[h]=+b.dataset.n;rnd.ts=Date.now();svR();spDraw();afterScore(h)};
+// after a score: move to the next hole; at the last hole of the round, or at 18 on a round that started elsewhere, ask
+function afterScore(h){const o=order(),i=o.indexOf(h),n=tally(rnd.s,ALL).n;
+ if(i===17||n===18){setTimeout(()=>$("fin").click(),350);return}
+ if(h===18){$("askGo").textContent=`Continue to hole ${o[i+1]}`;$("spask").classList.add("on");return}
+ setTimeout(()=>{$("sp").classList.remove("on");if(rnd.s[o[i+1]]==null){cur=o[i+1];sv("cy_hole",cur)}scChip();draw()},350)}
+$("askEnd").onclick=()=>{$("spask").classList.remove("on");$("fin").click()};
+$("askGo").onclick=()=>{const o=order();$("spask").classList.remove("on");$("sp").classList.remove("on");cur=o[o.indexOf(18)+1];sv("cy_hole",cur);scChip();draw()};
 $("card").onclick=e=>{const td=e.target.closest("td[data-h]");if(!td)return;scH=+td.dataset.h;spDraw()};
 $("spclr").onclick=()=>{delete rnd.s[scH];svR();spDraw()};
 $("spprev").onclick=()=>{const o=order();scH=o[(o.indexOf(scH)+17)%18];spDraw()};
@@ -829,6 +848,7 @@ let hTab="play";function tabSet(t){hTab=t;$("home").classList.toggle("sub",t!=="
 document.querySelector("#home .tabbar").onclick=e=>{const b=e.target.closest("button[data-t]");if(b){tabSet(b.dataset.t);$("home").scrollTop=0}};tabSet("play");
 function goHome(){homeDraw();$("home").classList.add("on")}
 function goCourse(){$("home").classList.remove("on");if(!pos)gpsStart();draw()}
+document.querySelector(".cols").addEventListener("click",e=>{const c=e.target.closest(".c");if(!c)return;e.stopPropagation();PIN=c.dataset.pin;PINH=cur;draw()});
 $("plx").onclick=e=>{e.stopPropagation();plxShow()};$("plxc").onclick=()=>$("plxd").close();$("homeb").onclick=goHome;document.querySelector(".shot").onclick=e=>{if(!e.target.closest("#wbox"))document.body.classList.toggle("showwhy")};$("moreb").onclick=()=>$("more").showModal();$("morex").onclick=()=>$("more").close();$("endb").addEventListener("click",()=>$("more").close());$("hmyd").onclick=goCourse;
 $("hmround").onclick=e=>{if(e.target.id==="hmres"){goCourse()}else if(e.target.id==="hmgo"){ended=null;hv=null;padMore=false;spDraw();$("sp").classList.add("on")}};
 $("hmhist").onclick=e=>{const d=e.target.closest("[data-i]");if(!d)return;const r=hist[+d.dataset.i];if(!r||!r.s)return;hv=r;hvH=null;delArm=0;$("hvdel").textContent="Delete this round";ended=null;spDraw();$("sp").classList.add("on")};
@@ -844,7 +864,7 @@ const pkOn=()=>ld("cy_pocket",true),pkIdle=()=>+ld("cy_pkidle",20);
 const onHole=()=>!document.hidden&&!document.querySelector(".pr.on,dialog[open]");
 async function wlGet(){if(wl||!("wakeLock" in navigator)||document.hidden)return;try{wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>{wl=null})}catch(e){}}
 function wlDrop(){if(wl){const w=wl;wl=null;w.release().catch(()=>{})}}
-function pkFill(){const p=$("posted").checked?"r":"p";$("pkh").textContent=$("hn").textContent!=="–"?`Hole ${$("hn").textContent}`:"";$("pkm").textContent=$(p+"m").textContent;$("pkf").textContent=$(p+"f").textContent;$("pkb").textContent=$(p+"b").textContent}
+function pkFill(){const p=$("posted").checked?"r":"p";$("pkh").textContent=$("hn").textContent!=="–"?`Hole ${$("hn").textContent}`:"";$("pkm").textContent=$(p+"m").textContent;$("pkf").textContent=$(p+"f").textContent;$("pkb").textContent=$(p+"b").textContent;$("pkc").textContent=$("posted").checked?"":$("club").textContent}
 function pkWake(){pkLast=Date.now();$("pocket").classList.remove("on")}
 setInterval(()=>{const want=pkOn()&&onHole();if(want)wlGet();else{wlDrop();$("pocket").classList.remove("on");return}
  if(Date.now()-pkLast>pkIdle()*1000){if(!$("pocket").classList.contains("on")){$("pocket").classList.add("on")}pkFill();
