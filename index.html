@@ -796,7 +796,8 @@ function big5(rs){const t={h:0,db:0,ow:0,sv:0,sc:0,pen:0,tp:0};
   t.pen+=h.pens||0;if(s.filter(x=>x.lie==="green").length>=3)t.tp++}));return t}
 async function b5Draw(){const el=$("hmb5");let d;try{d=await slim(false)}catch(e){el.innerHTML=`<p class="gps" style="padding:0 16px">${e.message==="nokey"?"Strokes gained and the Big 5 need the data key: tap Settings and paste the same key you use in Grind 9.9.":"Strokes gained could not load ("+e.message+")."}</p>`;return}
  const rs=d.rounds.slice().sort((a,b)=>a.date<b.date?1:-1).slice(0,5);if(!rs.length){el.innerHTML="";return}
- const sg=rs.reduce((a,r)=>{const x=sgArea(r);["all","T","A","S","P"].forEach(k=>a[k]+=x[k]);a.h+=r.holes.length;return a},{all:0,T:0,A:0,S:0,P:0,h:0}),q=18/sg.h,sc=v=>`<b class="${v>=0?"ok":"no"}">${v>=0?"+":""}${v.toFixed(2)}</b>`;
+ // Same as Shot Scope's Last 5: each round scaled to 18 holes (nines doubled), then the rounds averaged
+ const sg=rs.reduce((a,r)=>{const x=sgArea(r),k18=18/r.holes.length;["all","T","A","S","P"].forEach(k=>a[k]+=x[k]*k18);return a},{all:0,T:0,A:0,S:0,P:0}),q=1/rs.length,sc=v=>`<b class="${v>=0?"ok":"no"}">${v>=0?"+":""}${v.toFixed(2)}</b>`;
  $("hmsg").innerHTML=`<div class="sh"><span>Strokes gained · last ${rs.length}, per 18</span><span>vs 10-hcp</span></div>
  <div class="b5" style="grid-template-columns:repeat(5,minmax(0,1fr))">${[["Total",sg.all],["Tee",sg.T],["Approach",sg.A],["Short",sg.S],["Putting",sg.P]].map(([l,v])=>`<div>${sc(v*q)}<span>${l}</span></div>`).join("")}</div>`;
  const t=big5(rs),f=18/t.h,c=ok=>`style="color:${ok?"#7fd4ff":"#ff9a8a"}"`,pc=t.sc?Math.round(100*t.sv/t.sc):0;
@@ -856,7 +857,7 @@ $("pkset").checked=pkOn();$("pkset").onchange=()=>{sv0("cy_pocket",$("pkset").ch
 $("pkidle").value=String(pkIdle());$("pkidle").onchange=()=>sv0("cy_pkidle",+$("pkidle").value);
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-20b";
+const APPVER="2026-12-20c";
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v));return true}}catch(e){}return false}
 checkVer().then(re=>{if(!re&&gpsW==null)gpsStart()});document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
