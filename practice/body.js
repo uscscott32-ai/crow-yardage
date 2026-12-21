@@ -51,10 +51,10 @@
   // Week of Dec 21 (Room, Dec 20, per Body Program v2): PT Tue noon, no rounds, Christmas off.
   const SG = (min, label) => ({ slot: 'green', min, hardCap: 30, label }), SW = { slot: 'swing', min: 5, label: 'Scored in the swing session' };
   const OVR = {
-    '2026-12-21': { items: ['weigh', 'tbody', 'strA', 'sg'], note: 'Weigh-in first. Body session 1, Strength A, then short game.', fixed: ['Weigh-in and waist', 'Titleist body session 1', 'Strength A at the gym (40 min)'], blocks: [SG(60, 'Short game')] },
+    '2026-12-21': { items: ['weigh', 'tbody', 'strA', 'sg'], note: 'Weigh-in first. Body session 1, Strength A, then short game.', fixed: ['Weigh-in and waist', 'Titleist body session 1', 'Strength A at the gym (40 min)', 'Short game: Rough and Sand card (steps on the Today tab)'], blocks: [] },
     '2026-12-22': { items: ['tbody', 'ptv'], note: 'Body session 2 before PT at noon. Nothing physical after PT.', fixed: ['Titleist body session 2, before PT', 'PT at noon; nothing physical after'], blocks: [] },
     '2026-12-23': { items: ['tbody', 'tswing', 'strB'], note: 'Body session 3, swing session (40 balls, cold-start five first), then Strength B.', fixed: ['Titleist body session 3', 'Swing session (40 balls), then Strength B (40 min)'], blocks: [SW] },
-    '2026-12-24': { items: ['tbody', 'sg'], note: 'Body session 4, then short game.', fixed: ['Titleist body session 4'], blocks: [{ slot: 'sgrange', min: 45, hardCap: 30, label: 'Short game: range bunker and rough area' }] },
+    '2026-12-24': { items: ['tbody', 'sg'], note: 'Body session 4, then short game.', fixed: ['Titleist body session 4', 'Short game: Rough and Sand card (steps on the Today tab)'], blocks: [] },
     '2026-12-25': { items: [], note: 'Christmas. Day off.', fixed: ['Christmas. Day off'], blocks: [] },
     '2026-12-26': { items: ['tswing'], note: 'Swing session (40 balls, cold-start five first).', fixed: ['Swing session (40 balls)'], blocks: [SW] },
     '2026-12-27': { items: [], note: 'Rest.', fixed: ['Rest'], blocks: [] }
@@ -275,13 +275,30 @@
   }
 
   // ---------- Render ----------
-  function scale(k, v) {
+  function scale(k, v, plain) {
     let h = '';
-    for (let i = 0; i <= 10; i++) h += `<button class="sc${v === i ? ' on' : ''}${i >= 5 ? ' hi' : ''}" data-num="${k}" data-val="${i}">${i}</button>`;
+    for (let i = 0; i <= 10; i++) h += `<button class="sc${v === i ? ' on' : ''}${i >= 5 && !plain ? ' hi' : ''}" data-num="${k}" data-val="${i}">${i}</button>`;
     return `<div class="scale">${h}</div>`;
   }
   const tick = (k, label, on, sub) => `<button class="tk${on ? ' on' : ''}" data-tick="${k}"><span class="bx"></span><span>${esc(label)}${sub ? `<span class="sub" style="display:block;font-size:13px">${esc(sub)}</span>` : ''}</span></button>`;
 
+  // What a short-game session is. Until Jan 3: the Rough and Sand Session Card (Dec 20). After: the games on the Week tab.
+  function sgDetail(D, x) {
+    if (D >= '2027-01-04') return `<div class="sgd"><div class="sub">Today's games for your top leaks are on the Week tab.</div><button class="b" data-gotab="plan" style="margin-top:6px">Open the Week tab</button></div>`;
+    const set = x.sgLine != null || x.sgRough != null || x.sgSand != null;
+    return `<details class="sgd"${set ? ' open' : ''}><summary>What to do: Rough and Sand card (40 min)</summary>
+      <ol>
+        <li><b>Line drill, bunker.</b> Draw a line in the sand. 5 swings with no ball, the club enters on the line. Then 5 balls set 2 inches in front of a fresh line.</li>
+        <li><b>Rough, 10 balls.</b> Drop each ball in thick rough 15 to 30 yards from the green, new spot every ball. 58°, face open, shaft straight up, two practice swings beside the ball, splash through, full finish. Target 7 on the green.</li>
+        <li><b>Sand, 10 balls.</b> One at a time, new spot every ball. 58°, face open, hands low, weight on the lead heel, sand 2 inches behind the ball, let the hands release, full finish. Target 6 on the green.</li>
+        <li><b>Film 5 scored swings</b> face-on at hip height (3 rough, 2 sand) and send them in project chat.</li>
+      </ol>
+      <div class="sub">A ball counts only if it stops on the green. Skip if the elbow is 5 or higher, never after PT, stop on sharp pain. First time: watch the three videos on the card.</div>
+      <label>Line drill, clean entries (of 10)</label>${scale('sgLine', x.sgLine, 1)}
+      <label>Rough, on the green (of 10, target 7)</label>${scale('sgRough', x.sgRough, 1)}
+      <label>Sand, on the green (of 10, target 6)</label>${scale('sgSand', x.sgSand, 1)}
+    </details>`;
+  }
   function renderMain() {
     const x = day(D), p = planFor(D);
     const extras = EXTRA.filter(k => !p.items.includes(k));
@@ -305,7 +322,7 @@
       <label>Elbow</label>${scale('elbow', x.elbow)}<label>Shoulder</label>${scale('shoulder', x.shoulder)}
       ${w.map(t => `<div class="warn">${esc(t)}</div>`).join('')}</div>`;
     h += `<div class="card"><b>${esc(FULL[parse(D).getDay()])}'s plan</b><div class="sub" style="margin-bottom:4px">${esc(p.note)}</div>
-      ${p.items.map(k => k === 'round' ? roundRow(x.done.round) : k === 'weigh' && weighed(D) ? tick(k, ITEMS[k], true, 'Logged in Progress, Body') : tick(k, ITEMS[k], x.done[k])).join('')}
+      ${p.items.map(k => k === 'sg' ? tick(k, ITEMS[k], x.done[k]) + sgDetail(D, x) : k === 'round' ? roundRow(x.done.round) : k === 'weigh' && weighed(D) ? tick(k, ITEMS[k], true, 'Logged in Progress, Body') : tick(k, ITEMS[k], x.done[k])).join('')}
       ${strK ? `<button class="b y" data-ses="${strK === 'strA' ? 'A' : 'B'}" style="margin-top:8px;width:100%">Log ${strK === 'strA' ? 'Strength A' : 'Strength B'}</button>` : ''}
       <div class="sub" style="margin-top:10px">Did something else today? Tap it:</div>
       <div>${p.items.includes('round') ? '' : [9, 18].map(n => `<button class="chip${x.done.round === n || (n === 18 && x.done.round === true) ? ' on' : ''}" data-round="${n}">${x.done.round === n ? '✓ ' : ''}${n}-hole round</button>`).join('')}${extras.filter(k => k !== 'round').map(k => `<button class="chip${x.done[k] ? ' on' : ''}" data-tick="${k}">${x.done[k] ? '✓ ' : ''}${esc(ITEMS[k].split(' (')[0])}</button>`).join('')}</div></div>`;
@@ -534,6 +551,7 @@
     if (ds.rest) { startRest(); return; }
     if (ds.view) { VIEW = ds.view; render(); window.scrollTo(0, 0); return; }
     if (ds.ses) { SES = ds.ses; VIEW = 'ses'; render(); window.scrollTo(0, 0); return; }
+    if (ds.gotab) { if (window.show) window.show(ds.gotab); window.scrollTo(0, 0); return; }
     if (ds.num) { const x = day(D), v = +ds.val; x[ds.num] = x[ds.num] === v ? null : v; touch(D); save(); render(); return; }
     if (ds.tick) {
       if (ds.tick.startsWith('lift:')) {
