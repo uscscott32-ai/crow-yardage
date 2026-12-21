@@ -60,6 +60,7 @@ dialog h3{margin:0 0 4px}
 .tk:first-of-type{border-top:0}
 .tk .bx{flex:0 0 26px;height:26px;border-radius:7px;border:2px solid var(--mute);display:grid;place-items:center;font-weight:800}
 .tk.on .bx{background:var(--good);border-color:var(--good);color:#0b1a13}.tk.on>span:last-child{color:var(--mute)}
+#wkset .wks{margin-bottom:10px}#wkset .wkr{margin-top:4px}#wkset .wkr .sub{display:inline-block;width:58px}
 button.chip{font:inherit;font-size:14px;color:var(--ink)}button.chip.on{border-color:var(--good);color:var(--good)}
 .warn{margin-top:8px;padding:8px 10px;border-radius:10px;background:#3a1d17;color:#ffd2c7;font-size:14px}
 .big{font-size:26px;font-weight:800;color:var(--y)}
@@ -168,6 +169,7 @@ details.sec .inner{padding-bottom:14px}details.sec .card{background:var(--fill)}
   <div class="sub" id="planSub"></div>
   <div class="card" id="review"></div>
   <h2>Schedule</h2>
+  <div class="card" id="wkset"></div>
   <div id="week"></div>
   <h2>Your top leaks and their games</h2>
   <div class="sub">Tap any game for setup, steps and scoring.</div>
@@ -211,7 +213,7 @@ details.sec .inner{padding-bottom:14px}details.sec .card{background:var(--fill)}
 <nav class="tabs"><button data-v="today" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>Today</button><button data-v="leaks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>Progress</button><button data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Week</button><button data-v="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Games</button></nav>
 
 <script src="engine.js?v=6"></script>
-<script src="drills.js?v=6"></script>
+<script src="drills.js?v=7"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -358,7 +360,20 @@ function renderPlan() {
     REVIEWED = after.map(l => l.id).join() === before.join() ? `Reviewed just now. Your top 3 is the same (${nm}), so the games stay. The count restarts today.` : `Plan updated just now. New top 3: ${nm}. The games below have changed.`;
     render();
   });
-  const week = CrowDrills.buildWeek(p, LOG, today);
+  const BA = window.BodyApp, ws0 = BA ? BA.addDays(BA.weekStart(BA.today()), new Date().getDay() === 0 ? 7 : 0) : null; // Sundays look at the coming week
+  const week = CrowDrills.buildWeek(p, LOG, today, BA ? BA.wkFull(ws0) : undefined);
+  if (BA) {
+    const D7 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    $('wkset').innerHTML = [ws0, BA.addDays(ws0, 7)].map(ws => { const S = BA.wkSet(ws);
+      return `<div class="wks"><b>Week of ${esc(BA.short(ws))}</b>${ws === ws0 ? ' <span class="sub">· the schedule below</span>' : ''}
+      <div class="wkr"><span class="sub">PT day</span>${[...D7, 'none'].map(d => `<button class="chip${S.pt === d ? ' on' : ''}" data-wpt="${d}" data-ws="${ws}">${d === 'none' ? 'No PT' : d}</button>`).join('')}</div>
+      <div class="wkr"><span class="sub">Rounds</span>${D7.map(d => `<button class="chip${S.rounds.includes(d) ? ' on' : ''}" data-wrd="${d}" data-ws="${ws}">${d}</button>`).join('')}</div></div>`; }).join('') +
+      `<div class="sub" style="margin-top:6px">Tap to set the PT day and round days. The schedule below and the Today tab follow it.${ws0 <= '2026-12-21' ? ' Changing the week of Dec 21 swaps its holiday layout for the standard week.' : ''}</div>`;
+    $('wkset').onclick = e => { const b = e.target.closest('[data-ws]'); if (!b) return; const ws = b.dataset.ws, S = BA.wkSet(ws);
+      if (b.dataset.wpt) BA.setWk(ws, { pt: b.dataset.wpt });
+      else { const r = S.rounds.includes(b.dataset.wrd) ? S.rounds.filter(x => x !== b.dataset.wrd) : [...S.rounds, b.dataset.wrd]; BA.setWk(ws, { rounds: r }); }
+      render(); };
+  }
   $('week').innerHTML = week.map(d => `<div class="card day"><div class="d">${d.day}</div><div>
     <ul>${d.fixed.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
     ${d.blocks.map(b => `<div class="blk"><b>${esc(b.label)}</b> <span class="sub">· ${b.min - b.spare} of ${b.min} min${b.hardShots ? ' · ' + b.hardShots + ' hard shots' : ''}</span><div>${b.games.map(g => `<span class="chip tap" data-g="${esc(g.id)}" data-l="${esc(g.leakId || '')}">${esc(g.name)}</span>`).join('') || '<span class="sub">Nothing needed this week</span>'}</div>${b.spare >= 10 ? `<div class="sub" style="font-size:13px">${b.spare} min spare: repeat any game for your number 1 leak.</div>` : ''}</div>`).join('')}
@@ -443,10 +458,11 @@ fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then
 
 render(); pull();
 </script>
-<script src="body.js?v=7"></script>
+<script src="body.js?v=8"></script>
 <script>
+render(); // again, now the week setup from the body log is loaded
 // Auto-update: the home-screen app keeps old files, so reload when version.txt is newer than this page.
-const APPVER = '2026-12-19h';
+const APPVER = '2026-12-21a';
 async function checkVer() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();

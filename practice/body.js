@@ -43,6 +43,51 @@
     { k: ['protein'], n: 7, name: 'Protein at dinner' }
   ];
 
+  // ---------- Week setup: PT day and round days can change week to week ----------
+  // Default week: PT Thursday, rounds Friday and Sunday. Set per week on the Week tab (saved in body.json wk).
+  const WK0 = { pt: 'Thu', rounds: ['Fri', 'Sun'] };
+  const WKPRESET = { '2026-12-21': { pt: 'Tue', rounds: [] } }; // Scott, Dec 20: PT Tue Dec 22 at noon; no round this week (family in town), body and swing week
+  // Fixed days for special weeks (items for Today, fixed + blocks for the Week tab).
+  // Week of Dec 21 (Room, Dec 20, per Body Program v2): PT Tue noon, no rounds, Christmas off.
+  const SG = (min, label) => ({ slot: 'green', min, hardCap: 30, label }), SW = { slot: 'swing', min: 5, label: 'Scored in the swing session' };
+  const OVR = {
+    '2026-12-21': { items: ['weigh', 'tbody', 'strA', 'sg'], note: 'Weigh-in first. Body session 1, Strength A, then short game.', fixed: ['Weigh-in and waist', 'Titleist body session 1', 'Strength A at the gym (40 min)'], blocks: [SG(60, 'Short game')] },
+    '2026-12-22': { items: ['tbody', 'ptv'], note: 'Body session 2 before PT at noon. Nothing physical after PT.', fixed: ['Titleist body session 2, before PT', 'PT at noon; nothing physical after'], blocks: [] },
+    '2026-12-23': { items: ['tbody', 'tswing', 'strB'], note: 'Body session 3, swing session (40 balls, cold-start five first), then Strength B.', fixed: ['Titleist body session 3', 'Swing session (40 balls), then Strength B (40 min)'], blocks: [SW] },
+    '2026-12-24': { items: ['tbody', 'sg'], note: 'Body session 4, then short game.', fixed: ['Titleist body session 4'], blocks: [{ slot: 'sgrange', min: 45, hardCap: 30, label: 'Short game: range bunker and rough area' }] },
+    '2026-12-25': { items: [], note: 'Christmas. Day off.', fixed: ['Christmas. Day off'], blocks: [] },
+    '2026-12-26': { items: ['tswing'], note: 'Swing session (40 balls, cold-start five first).', fixed: ['Swing session (40 balls)'], blocks: [SW] },
+    '2026-12-27': { items: [], note: 'Rest.', fixed: ['Rest'], blocks: [] }
+  };
+  const ovrOn = D => OVR[D] && !((B && B.wk) || {})[weekStart(D)]; // a week Scott edits on the Week tab drops the fixed layout
+  const wkSet = ws => { const o = Object.assign({}, WK0, WKPRESET[ws] || {}, ((B && B.wk) || {})[ws] || {}); delete o.u; return o; };
+  // The plan for one date: PT day swaps with Thursday (body session before PT, putting only after);
+  // round days get the warm-up and round; default round days without a round become short game (Fri) or review (Sun).
+  function planFor(D) {
+    const dow = DOW[parse(D).getDay()], S = wkSet(weekStart(D));
+    let p;
+    if (S.pt === 'none' && dow === 'Thu') p = { items: ['tbody', 'sg'], note: 'No PT this week. Body session, then short game.' };
+    else if (S.pt !== 'Thu' && S.pt !== 'none' && dow === S.pt) p = Object.assign({}, PLAN.Thu);
+    else if (S.pt !== 'Thu' && S.pt !== 'none' && dow === 'Thu') { p = Object.assign({}, PLAN[S.pt]); p.note = 'Moved from ' + FULL[DOW.indexOf(S.pt)] + ' (PT is on ' + FULL[DOW.indexOf(S.pt)] + ' this week). ' + p.note; }
+    else p = Object.assign({}, PLAN[dow]);
+    p.items = p.items.slice();
+    const isR = S.rounds.includes(dow), hasR = p.items.includes('round');
+    if (isR && !hasR) {
+      p.items = [...(dow === 'Sun' ? ['weigh'] : []), ...(p.items.includes('ptv') ? ['ptv'] : []), 'warm', 'round', ...(dow === 'Sun' ? ['review'] : [])];
+      p.note = 'Round day. Walk it, Shot Scope on (18, or 9 if short on time).' + (p.items.includes('ptv') ? ' PT is today too: check the round with the PT.' : '');
+    } else if (!isR && hasR) {
+      p.items = p.items.filter(k => k !== 'round' && k !== 'warm');
+      if (dow === 'Fri') { p.items.push('sg'); p.note = 'No round today. Short game or putting, or rest.'; }
+      else p.note = 'No round today. Weigh-in and the week review.';
+    }
+    if (ovrOn(D)) p = { items: OVR[D].items.slice(), note: OVR[D].note };
+    return p;
+  }
+  function targetsFor(ws) {
+    const S = wkSet(ws);
+    return TARGETS.map(t => Object.assign({}, t, { n: t.k[0] === 'round' ? S.rounds.length : t.n })).filter(t => t.n > 0);
+  }
+
   // Strength A and B, Phase 1 (Dec 14 to Jan 16). wt: 'lb' weight, 'vest' vest lb (0 = bodyweight), 'none'. unit 'reps' or 'sec'.
   const EX = {
     lp: { name: 'Leg press', sets: 3, lo: 8, hi: 10, wt: 'lb' },
@@ -147,6 +192,7 @@
       const x = (a.days || {})[k], y = (b.days || {})[k];
       out.days[k] = !x ? y : !y ? x : ((y.t || 0) > (x.t || 0) ? y : x);
     });
+    out.wk = {}; new Set([...Object.keys(a.wk || {}), ...Object.keys(b.wk || {})]).forEach(k => { const x = (a.wk || {})[k], y = (b.wk || {})[k]; out.wk[k] = !x ? y : !y ? x : ((y.u || 0) > (x.u || 0) ? y : x); });
     out.speedOk = a.speedOk || b.speedOk || null;
     out.hcp = !a.hcp ? b.hcp || null : !b.hcp ? a.hcp : ((b.hcp.u || 0) > (a.hcp.u || 0) ? b.hcp : a.hcp);
     ['lifts', 'tests', 'speed', 'body'].forEach(f => {
@@ -189,7 +235,7 @@
   }
   async function pull() {
     if (!cfg().tok) return;
-    try { const cur = await getFile(); if (cur.data) { B = merge(B, cur.data); saveLocal(); render(); } } catch (e) { status('Could not read body log from GitHub (' + e.message + ').'); }
+    try { const cur = await getFile(); if (cur.data) { B = merge(B, cur.data); saveLocal(); render(); if (typeof window.render === 'function') window.render(); } } catch (e) { status('Could not read body log from GitHub (' + e.message + ').'); }
   }
 
   ['lifts', 'tests', 'speed', 'body'].forEach(f => { if (!Array.isArray(B[f])) B[f] = []; });
@@ -215,8 +261,8 @@
   }
   function weekScore(ws) {
     const c = weekCounts(ws); let got = 0, need = 0;
-    const rows = TARGETS.map(t => { const n = t.k.reduce((a, k) => a + (c[k] || 0), 0); got += Math.min(n, t.n); need += t.n; return { name: t.name, n, of: t.n }; });
-    return { pct: Math.round(got / need * 100), rows };
+    const rows = targetsFor(ws).map(t => { const n = t.k.reduce((a, k) => a + (c[k] || 0), 0); got += Math.min(n, t.n); need += t.n; return { name: t.name, n, of: t.n }; });
+    return { pct: need ? Math.round(got / need * 100) : 100, rows };
   }
   function warnings(d) {
     const w = [], x = B.days[d] || {}, y = B.days[addDays(d, -1)] || {}, z = B.days[addDays(d, -2)] || {};
@@ -237,7 +283,7 @@
   const tick = (k, label, on, sub) => `<button class="tk${on ? ' on' : ''}" data-tick="${k}"><span class="bx"></span><span>${esc(label)}${sub ? `<span class="sub" style="display:block;font-size:13px">${esc(sub)}</span>` : ''}</span></button>`;
 
   function renderMain() {
-    const x = day(D), dow = DOW[parse(D).getDay()], p = PLAN[dow];
+    const x = day(D), p = planFor(D);
     const extras = EXTRA.filter(k => !p.items.includes(k));
     const ws = weekStart(D), sc = weekScore(ws);
     const w = warnings(D);
@@ -273,10 +319,13 @@
   }
   function rings(sc) {
     const c = weekCounts(weekStart(D)), g = (ks, n) => Math.min(n, ks.reduce((a, k) => a + (c[k] || 0), 0));
-    const R = [['Train', g(['tbody'], 4) + g(['strA', 'strB'], 2), 6, '#FFD60A', '#FFD60A'], ['Practice', g(['tswing'], 2) + g(['sg'], 2), 4, '#FF7A1A', '#FF7A1A'], ['Play', g(['round'], 2), 2, '#0A84FF', '#409CFF']];
+    const T = {}; targetsFor(weekStart(D)).forEach(t => t.k.forEach(k => { T[k] = t.n; }));
+    const tg = ks => T[ks[0]] || 0, n = ks => ks.reduce((a, k) => a + (c[k] || 0), 0), g2 = ks => tg(ks) ? g(ks, tg(ks)) : 0;
+    const ring = (lab, groups, col, col2) => { const of = groups.reduce((a, ks) => a + tg(ks), 0); return [lab, of ? groups.reduce((a, ks) => a + g2(ks), 0) : groups.reduce((a, ks) => a + n(ks), 0), of, col, col2]; };
+    const R = [ring('Train', [['tbody'], ['strA', 'strB']], '#FFD60A', '#FFD60A'), ring('Practice', [['tswing'], ['sg']], '#FF7A1A', '#FF7A1A'), ring('Play', [['round']], '#0A84FF', '#409CFF')];
     const arc = (r, f, col) => { const C = 2 * Math.PI * r; return `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${col}" stroke-opacity=".22" stroke-width="12"/>` + (f > 0 ? `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C * Math.min(f, 1)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/>` : ''); };
-    return `<div class="card rg"><svg width="104" height="104" viewBox="0 0 120 120" role="img" aria-label="This week: ${R.map(r => `${r[0]} ${r[1]} of ${r[2]}`).join(', ')}">${R.map((r, i) => arc(52 - 14 * i, r[1] / r[2], r[3])).join('')}</svg>
-      <div class="rl"><div class="sub cap">This week</div>${R.map(r => `<div><span style="color:${r[4]}">${r[0]}</span><span>${r[1] % 1 ? r[1].toFixed(1) : r[1]} of ${r[2]}</span></div>`).join('')}</div></div>`;
+    return `<div class="card rg"><svg width="104" height="104" viewBox="0 0 120 120" role="img" aria-label="This week: ${R.map(r => `${r[0]} ${r[1]}${r[2] ? ' of ' + r[2] : ' done'}`).join(', ')}">${R.map((r, i) => arc(52 - 14 * i, r[2] ? r[1] / r[2] : 0, r[3])).join('')}</svg>
+      <div class="rl"><div class="sub cap">This week</div>${R.map(r => `<div><span style="color:${r[4]}">${r[0]}</span><span>${r[1] % 1 ? r[1].toFixed(1) : r[1]}${r[2] ? ' of ' + r[2] : ' done, optional'}</span></div>`).join('')}</div></div>`;
   }
   let HEDIT = false;
   function hcpCard() {
@@ -517,6 +566,8 @@
   let lastToday = today();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (today() !== lastToday) { lastToday = today(); D = today(); VIEW = 'main'; } render(); pull(); } });
 
-  window.BodyApp = { render, pull, merge, weekScore, _data: () => B };
+  window.BodyApp = { render, pull, merge, weekScore, _data: () => B, wkSet, weekStart, addDays, short,
+    wkFull: ws => { const o = wkSet(ws), over = {}; for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (ovrOn(d)) over[DOW[parse(d).getDay()]] = OVR[d]; } o.over = over; return o; }, today: () => today(),
+    setWk: (ws, o) => { B.wk = B.wk || {}; B.wk[ws] = Object.assign(wkSet(ws), o, { u: Date.now() }); save(); render(); } };
   render(); pull();
 })();
