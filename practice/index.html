@@ -61,6 +61,7 @@ dialog h3{margin:0 0 4px}
 .tk .bx{flex:0 0 26px;height:26px;border-radius:7px;border:2px solid var(--mute);display:grid;place-items:center;font-weight:800}
 .tk.on .bx{background:var(--good);border-color:var(--good);color:#0b1a13}.tk.on>span:last-child{color:var(--mute)}
 #wkset .wks{margin-bottom:10px}#wkset .wkr{margin-top:4px}#wkset .wkr .sub{display:inline-block;width:58px}
+.sgd{margin:2px 0 10px 36px;font-size:15px}.sgd summary{color:var(--y,#FFD60A);cursor:pointer;padding:4px 0}.sgd ol{padding-left:20px;margin:6px 0}.sgd li{margin:4px 0}.sgd label{display:block;margin-top:8px;font-size:14px}
 button.chip{font:inherit;font-size:14px;color:var(--ink)}button.chip.on{border-color:var(--good);color:var(--good)}
 .warn{margin-top:8px;padding:8px 10px;border-radius:10px;background:#3a1d17;color:#ffd2c7;font-size:14px}
 .big{font-size:26px;font-weight:800;color:var(--y)}
@@ -458,11 +459,11 @@ fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then
 
 render(); pull();
 </script>
-<script src="body.js?v=8"></script>
+<script src="body.js?v=9"></script>
 <script>
 render(); // again, now the week setup from the body log is loaded
 // Auto-update: the home-screen app keeps old files, so reload when version.txt is newer than this page.
-const APPVER = '2026-12-21a';
+const APPVER = '2026-12-21b';
 async function checkVer() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
