@@ -127,13 +127,35 @@
       ${hw ? `<div style="margin-top:12px"><a class="b" style="display:inline-flex;align-items:center;text-decoration:none" href="https://www.youtube.com/results?search_query=${encodeURIComponent(hw[3])}" target="_blank" rel="noopener">Watch a demo on YouTube ›</a></div>` : ''}`;
     dd.showModal(); dd.scrollTop = 0;
   }
+  // Chime: Web Audio, made on a tap (iOS needs that). The phone's silent switch can mute it; vibration where supported.
+  let AC = null;
+  function chime(n) {
+    try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+      for (let i = 0; i < (n || 1); i++) { const t = AC.currentTime + i * 0.35, o = AC.createOscillator(), g = AC.createGain();
+        o.type = 'sine'; o.frequency.value = 880; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+        o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.32); } } catch (e) { }
+    if (n && navigator.vibrate) navigator.vibrate(300);
+  }
+  // Hold timer for timed exercises: 5 s to get set (one chime), then the hold, two chimes at the end.
+  let holdT = null;
+  function startHold(btn, sec) {
+    clearInterval(holdT); chime(0);
+    const t0 = Date.now(), set = 5000, end = t0 + set + sec * 1000; let started = false;
+    const id = btn.id, el = () => document.getElementById(id);
+    const step = () => { const now = Date.now(), b = el(); if (!b) { clearInterval(holdT); return; }
+      if (now < t0 + set) { b.textContent = 'Get set ' + Math.ceil((t0 + set - now) / 1000); return; }
+      if (!started) { started = true; chime(1); }
+      const left = Math.ceil((end - now) / 1000);
+      if (left > 0) b.textContent = 'Hold ' + left + ' s'; else { b.textContent = 'Done. Start again'; clearInterval(holdT); chime(2); } };
+    step(); holdT = setInterval(step, 200);
+  }
   let restEnd = 0, restTimer = null;
   function startRest() {
-    restEnd = Date.now() + 90000; clearInterval(restTimer);
+    restEnd = Date.now() + 90000; clearInterval(restTimer); chime(0);
     const tickR = () => {
       const el = document.getElementById('bdRest'); const left = Math.max(0, Math.ceil((restEnd - Date.now()) / 1000));
       if (el) el.textContent = left ? `Rest ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Go: next set';
-      if (!left) { clearInterval(restTimer); if (navigator.vibrate) navigator.vibrate(300); }
+      if (!left) { clearInterval(restTimer); chime(2); }
     };
     tickR(); restTimer = setInterval(tickR, 500);
   }
@@ -282,22 +304,27 @@
   }
   const tick = (k, label, on, sub) => `<button class="tk${on ? ' on' : ''}" data-tick="${k}"><span class="bx"></span><span>${esc(label)}${sub ? `<span class="sub" style="display:block;font-size:13px">${esc(sub)}</span>` : ''}</span></button>`;
 
-  // What a short-game session is. Until Jan 3: the Rough and Sand Session Card (Dec 20). After: the games on the Week tab.
-  function sgDetail(D, x) {
-    if (D >= '2027-01-04') return `<div class="sgd"><div class="sub">Today's games for your top leaks are on the Week tab.</div><button class="b" data-gotab="plan" style="margin-top:6px">Open the Week tab</button></div>`;
-    const set = x.sgLine != null || x.sgRough != null || x.sgSand != null;
-    return `<details class="sgd"${set ? ' open' : ''}><summary>What to do: Rough and Sand card (40 min)</summary>
-      <ol>
+  // Short-game session page. Until Jan 3: the Rough and Sand Session Card (Dec 20). After: the games on the Week tab.
+  let SGP = null; // counts being entered, saved with the Save button
+  const SGK = [['sgLine', 'Line drill, clean entries', null], ['sgRough', 'Rough, on the green', 7], ['sgSand', 'Sand, on the green', 6]];
+  function renderSG() {
+    const x = day(D);
+    if (!SGP) { SGP = {}; SGK.forEach(([k]) => { SGP[k] = x[k] ?? null; }); }
+    let h = `<div class="dnav"><button class="b" data-view="main">‹ Today</button><div><h1 style="margin:0">Short game</h1><div class="sub">${esc(nice(D))}</div></div><span></span></div>`;
+    if (D >= '2027-01-04') return h + `<div class="card"><div class="sub">Today's games for your top leaks are on the Week tab.</div><button class="b" data-gotab="plan" style="margin-top:6px">Open the Week tab</button></div>
+      <div class="card">${tick('sg', 'Short-game session done', x.done.sg)}</div>`;
+    h += `<div class="card"><b>Rough and Sand card, about 40 min</b><div class="sub">30 hard shots at most. Skip if the elbow is 5 or higher, never after PT, stop on sharp pain. First time: watch the three videos on the card.</div>
+      <ol class="sgl">
         <li><b>Line drill, bunker.</b> Draw a line in the sand. 5 swings with no ball, the club enters on the line. Then 5 balls set 2 inches in front of a fresh line.</li>
-        <li><b>Rough, 10 balls.</b> Drop each ball in thick rough 15 to 30 yards from the green, new spot every ball. 58°, face open, shaft straight up, two practice swings beside the ball, splash through, full finish. Target 7 on the green.</li>
-        <li><b>Sand, 10 balls.</b> One at a time, new spot every ball. 58°, face open, hands low, weight on the lead heel, sand 2 inches behind the ball, let the hands release, full finish. Target 6 on the green.</li>
+        <li><b>Rough, 10 balls.</b> Drop each ball in thick rough 15 to 30 yards from the green, new spot every ball. 58°, face open, shaft straight up, two practice swings beside the ball, splash through, full finish.</li>
+        <li><b>Sand, 10 balls.</b> One at a time, new spot every ball. 58°, face open, hands low, weight on the lead heel, sand 2 inches behind the ball, let the hands release, full finish.</li>
         <li><b>Film 5 scored swings</b> face-on at hip height (3 rough, 2 sand) and send them in project chat.</li>
-      </ol>
-      <div class="sub">A ball counts only if it stops on the green. Skip if the elbow is 5 or higher, never after PT, stop on sharp pain. First time: watch the three videos on the card.</div>
-      <label>Line drill, clean entries (of 10)</label>${scale('sgLine', x.sgLine, 1)}
-      <label>Rough, on the green (of 10, target 7)</label>${scale('sgRough', x.sgRough, 1)}
-      <label>Sand, on the green (of 10, target 6)</label>${scale('sgSand', x.sgSand, 1)}
-    </details>`;
+      </ol><div class="sub">A ball counts only if it stops on the green.</div></div>`;
+    h += `<div class="card"><b>Your counts</b> <span class="sub">(out of 10)</span>${SGK.map(([k, l, tg]) => {
+      let r = ''; for (let i = 0; i <= 10; i++) r += `<button class="sc${SGP[k] === i ? ' on' : ''}" data-sgp="${k}" data-val="${i}">${i}</button>`;
+      return `<label>${l}${tg ? ` <span class="sub">· target ${tg}</span>` : ''}</label><div class="scale">${r}</div>`; }).join('')}
+      <button class="b y" data-sgsave="1" style="margin-top:12px;width:100%">${x.done.sg ? 'Update' : 'Save'}</button>${x.done.sg ? '<div class="pos" style="margin-top:6px;text-align:center">✓ Saved</div>' : ''}</div>`;
+    return h;
   }
   function renderMain() {
     const x = day(D), p = planFor(D);
@@ -322,7 +349,8 @@
       <label>Elbow</label>${scale('elbow', x.elbow)}<label>Shoulder</label>${scale('shoulder', x.shoulder)}
       ${w.map(t => `<div class="warn">${esc(t)}</div>`).join('')}</div>`;
     h += `<div class="card"><b>${esc(FULL[parse(D).getDay()])}'s plan</b><div class="sub" style="margin-bottom:4px">${esc(p.note)}</div>
-      ${p.items.map(k => k === 'sg' ? tick(k, ITEMS[k], x.done[k]) + sgDetail(D, x) : k === 'round' ? roundRow(x.done.round) : k === 'weigh' && weighed(D) ? tick(k, ITEMS[k], true, 'Logged in Progress, Body') : tick(k, ITEMS[k], x.done[k])).join('')}
+      ${p.items.map(k => k === 'sg' ? tick(k, ITEMS[k], x.done[k]) : k === 'round' ? roundRow(x.done.round) : k === 'weigh' && weighed(D) ? tick(k, ITEMS[k], true, 'Logged in Progress, Body') : tick(k, ITEMS[k], x.done[k])).join('')}
+      ${p.items.includes('sg') ? `<button class="b y" data-sgo="1" style="margin-top:8px;width:100%">${x.done.sg ? 'Short game ✓ · view or change' : 'Log short game'}</button>` : ''}
       ${strK ? `<button class="b y" data-ses="${strK === 'strA' ? 'A' : 'B'}" style="margin-top:8px;width:100%">Log ${strK === 'strA' ? 'Strength A' : 'Strength B'}</button>` : ''}
       <div class="sub" style="margin-top:10px">Did something else today? Tap it:</div>
       <div>${p.items.includes('round') ? '' : [9, 18].map(n => `<button class="chip${x.done.round === n || (n === 18 && x.done.round === true) ? ' on' : ''}" data-round="${n}">${x.done.round === n ? '✓ ' : ''}${n}-hole round</button>`).join('')}${extras.filter(k => k !== 'round').map(k => `<button class="chip${x.done[k] ? ' on' : ''}" data-tick="${k}">${x.done[k] ? '✓ ' : ''}${esc(ITEMS[k].split(' (')[0])}</button>`).join('')}</div></div>`;
@@ -384,7 +412,7 @@
         <div class="last">${last ? `Last time (${esc(short(last.date))}): <b>${esc(setTxt(last))}</b>` : (e.wt === 'none' ? 'First time.' : 'First time: pick a weight you can do with reps to spare.')}${ready ? `<div class="pos">Every set hit ${e.hi}: add ${e.wt === 'vest' ? '10' : '5 to 10'} lb today.</div>` : ''}</div>
         <div class="exrow">${e.wt !== 'none' ? `<div><label>${e.wt === 'vest' ? 'Vest lb (0 = none)' : 'Weight lb'}</label><input class="w" type="number" inputmode="decimal" value="${w0 ?? ''}"></div>` : ''}
         ${Array.from({ length: e.sets }, (_, i) => `<div><label>Set ${i + 1}</label><input class="r" type="number" inputmode="numeric" value="${cur && cur.reps[i] != null ? cur.reps[i] : ''}" placeholder="${e.hi}"></div>`).join('')}</div>
-        <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><button class="b ${cur ? '' : 'y'}" data-save="${id}">${cur ? 'Update' : 'Save'}</button>${cur ? '<span class="pos">✓ Saved</span>' : ''}<button class="b" data-fill="${id}" ${last ? '' : 'disabled'}>Same as last</button></div></div>`;
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><button class="b ${cur ? '' : 'y'}" data-save="${id}">${cur ? 'Update' : 'Save'}</button>${cur ? '<span class="pos">✓ Saved</span>' : ''}<button class="b" data-fill="${id}" ${last ? '' : 'disabled'}>Same as last</button></div>${e.unit === 'sec' ? `<button class="b y" id="hold_${id}" data-hold="${e.hi}" style="margin-top:8px;width:100%">Start ${e.hi} s timer</button>` : ''}</div>`;
     });
     return h;
   }
@@ -518,7 +546,7 @@
   function render() {
     renderProgress();
     const root = $('bdRoot'); if (!root) return;
-    root.innerHTML = VIEW === 'main' ? renderMain() : VIEW === 'ses' ? renderSession() : VIEW === 'speed' ? renderSpeed() : renderMain();
+    root.innerHTML = VIEW === 'main' ? renderMain() : VIEW === 'ses' ? renderSession() : VIEW === 'speed' ? renderSpeed() : VIEW === 'sg' ? renderSG() : renderMain();
     const ok = $('spOk'), lk = $('spLock'), ss = $('spSave');
     if (ok) ok.addEventListener('click', () => { B.speedOk = today(); save(); render(); });
     if (lk) lk.addEventListener('click', () => { B.speedOk = null; save(); render(); });
@@ -549,8 +577,12 @@
     }
     if (ds.exinfo) { showEx(ds.exinfo); return; }
     if (ds.rest) { startRest(); return; }
+    if (ds.hold) { startHold(t, +ds.hold); return; }
     if (ds.view) { VIEW = ds.view; render(); window.scrollTo(0, 0); return; }
     if (ds.ses) { SES = ds.ses; VIEW = 'ses'; render(); window.scrollTo(0, 0); return; }
+    if (ds.sgo) { SGP = null; VIEW = 'sg'; render(); window.scrollTo(0, 0); return; }
+    if (ds.sgp) { SGP[ds.sgp] = SGP[ds.sgp] === +ds.val ? null : +ds.val; const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+    if (ds.sgsave) { const x = day(D); SGK.forEach(([k]) => { x[k] = SGP[k]; }); x.done.sg = true; touch(D); save(); SGP = null; VIEW = 'main'; render(); window.scrollTo(0, 0); return; }
     if (ds.gotab) { if (window.show) window.show(ds.gotab); window.scrollTo(0, 0); return; }
     if (ds.num) { const x = day(D), v = +ds.val; x[ds.num] = x[ds.num] === v ? null : v; touch(D); save(); render(); return; }
     if (ds.tick) {
