@@ -51,12 +51,12 @@
   // Week of Dec 21 (Room, Dec 20, per Body Program v2): PT Tue noon, no rounds, Christmas off.
   const SG = (min, label) => ({ slot: 'green', min, hardCap: 30, label }), SW = { slot: 'swing', min: 5, label: 'Scored in the swing session' };
   const OVR = {
-    '2026-12-21': { items: ['weigh', 'tbody', 'strA', 'sg'], note: 'Weigh-in first. Body session 1, Strength A, then short game.', fixed: ['Weigh-in and waist', 'Titleist body session 1', 'Strength A at the gym (40 min)', 'Short game: Rough and Sand card (steps on the Today tab)'], blocks: [] },
-    '2026-12-22': { items: ['tbody', 'ptv'], note: 'Body session 2 before PT at noon. Nothing physical after PT.', fixed: ['Titleist body session 2, before PT', 'PT at noon; nothing physical after'], blocks: [] },
-    '2026-12-23': { items: ['tbody', 'tswing', 'strB'], note: 'Body session 3, swing session (40 balls, cold-start five first), then Strength B.', fixed: ['Titleist body session 3', 'Swing session (40 balls), then Strength B (40 min)'], blocks: [SW] },
-    '2026-12-24': { items: ['tbody', 'sg'], note: 'Body session 4, then short game.', fixed: ['Titleist body session 4', 'Short game: Rough and Sand card (steps on the Today tab)'], blocks: [] },
+    '2026-12-21': { items: ['weigh', 'tbody', 'strA', 'sg'], note: '', fixed: ['Weigh-in and waist', 'Titleist body session 1', 'Strength A at the gym (40 min)', 'Short game: Rough and Sand card (steps on the Today tab)'], blocks: [] },
+    '2026-12-22': { items: ['tbody', 'ptv'], note: 'PT at noon, body session before it. Nothing physical after PT.', fixed: ['Titleist body session 2, before PT', 'PT at noon; nothing physical after'], blocks: [] },
+    '2026-12-23': { items: ['tbody', 'tswing', 'strB'], note: 'Swing session is 40 balls, cold-start five first. Strength B comes after it.', fixed: ['Titleist body session 3', 'Swing session (40 balls), then Strength B (40 min)'], blocks: [SW] },
+    '2026-12-24': { items: ['tbody', 'sg'], note: '', fixed: ['Titleist body session 4', 'Short game: Rough and Sand card (steps on the Today tab)'], blocks: [] },
     '2026-12-25': { items: [], note: 'Christmas. Day off.', fixed: ['Christmas. Day off'], blocks: [] },
-    '2026-12-26': { items: ['tswing'], note: 'Swing session (40 balls, cold-start five first).', fixed: ['Swing session (40 balls)'], blocks: [SW] },
+    '2026-12-26': { items: ['tswing'], note: '40 balls, cold-start five first.', fixed: ['Swing session (40 balls)'], blocks: [SW] },
     '2026-12-27': { items: [], note: 'Rest.', fixed: ['Rest'], blocks: [] }
   };
   const ovrOn = D => { if (!OVR[D]) return false; const ws = weekStart(D), w = ((B && B.wk) || {})[ws], q = WKPRESET[ws]; return !w || (q && w.pt === q.pt && w.rounds.join() === q.rounds.join()); }; // the fixed layout holds while the week matches its preset
@@ -305,13 +305,14 @@
   const tick = (k, label, on, sub) => `<button class="tk${on ? ' on' : ''}" data-tick="${k}"><span class="bx"></span><span>${esc(label)}${sub ? `<span class="sub" style="display:block;font-size:13px">${esc(sub)}</span>` : ''}</span></button>`;
 
   // Short-game session page. Until Jan 3: the Rough and Sand Session Card (Dec 20). After: the games on the Week tab.
+  const sgCard = d => d < '2027-01-04' && !planFor(d).items.includes('ptv');
   let SGP = null; // counts being entered, saved with the Save button
   const SGK = [['sgLine', 'Line drill, clean entries', null], ['sgRough', 'Rough, on the green', 7], ['sgSand', 'Sand, on the green', 6]];
   function renderSG() {
     const x = day(D);
     if (!SGP) { SGP = {}; SGK.forEach(([k]) => { SGP[k] = x[k] ?? null; }); }
     let h = `<div class="dnav"><button class="b" data-view="main">‹ Today</button><div><h1 style="margin:0">Short game</h1><div class="sub">${esc(nice(D))}</div></div><span></span></div>`;
-    if (D >= '2027-01-04') return h + `<div class="card"><div class="sub">Today's games for your top leaks are on the Week tab.</div><button class="b" data-gotab="plan" style="margin-top:6px">Open the Week tab</button></div>
+    if (!sgCard(D)) return h + `<div class="card"><div class="sub">${planFor(D).items.includes('ptv') ? 'PT day: putting and chipping only, after PT. ' : ''}Today's games for your top leaks are on the Week tab.</div><button class="b" data-gotab="plan" style="margin-top:6px">Open the Week tab</button></div>
       <div class="card">${tick('sg', 'Short-game session done', x.done.sg)}</div>`;
     h += `<div class="card"><b>Rough and Sand card, about 40 min</b><div class="sub">30 hard shots at most. Skip if the elbow is 5 or higher, never after PT, stop on sharp pain. First time: watch the three videos on the card.</div>
       <ol class="sgl">
@@ -331,7 +332,6 @@
     const extras = EXTRA.filter(k => !p.items.includes(k));
     const ws = weekStart(D), sc = weekScore(ws);
     const w = warnings(D);
-    const strK = p.items.find(k => k === 'strA' || k === 'strB');
     const fut = D > today();
     const hc = B.hcp || HCP0;
     let h = `<div class="lt"><div><h1>${D === today() ? 'Today' : fut ? 'Coming up' : esc(DOW[parse(D).getDay()])}</h1><div class="sub">${esc(FULL[parse(D).getDay()])}, ${esc(short(D))}</div></div>
@@ -340,37 +340,65 @@
     if (HEDIT) h += hcpCard();
     if (D !== today()) h += `<div style="text-align:center;margin-bottom:6px"><button class="b" data-nav="0">Back to today</button></div>`;
     if (fut) {
-      h += `<div class="card"><b>${esc(FULL[parse(D).getDay()])}'s plan</b><div class="sub" style="margin-bottom:4px">${esc(p.note)}</div><ul>${p.items.map(k => `<li>${esc(k === 'round' ? 'Round, walked, Shot Scope on (18, or 9 if short on time)' : ITEMS[k])}</li>`).join('')}</ul>
+      h += `<div class="card"><b>${esc(FULL[parse(D).getDay()])}'s plan</b>${p.note ? `<div class="sub" style="margin-bottom:4px">${esc(p.note)}</div>` : ''}<ul>${p.items.map(k => `<li>${esc(k === 'round' ? 'Round, walked, Shot Scope on (18, or 9 if short on time)' : ITEMS[k])}</li>`).join('')}</ul>
         <b>Every day</b><ul>${DAILY.map(k => `<li>${esc(ITEMS[k])}</li>`).join('')}</ul><div class="sub">You can tick these off on the day.</div></div>`;
       return h;
     }
-    if (!fut) h += rings(sc);
-    h += `<div class="card"><b>Morning numbers</b> <span class="sub">(0 to 10)</span>
-      <label>Elbow</label>${scale('elbow', x.elbow)}<label>Shoulder</label>${scale('shoulder', x.shoulder)}
-      ${w.map(t => `<div class="warn">${esc(t)}</div>`).join('')}</div>`;
-    h += `<div class="card"><b>${esc(FULL[parse(D).getDay()])}'s plan</b><div class="sub" style="margin-bottom:4px">${esc(p.note)}</div>
-      ${p.items.map(k => k === 'sg' ? tick(k, ITEMS[k], x.done[k]) : k === 'round' ? roundRow(x.done.round) : k === 'weigh' && weighed(D) ? tick(k, ITEMS[k], true, 'Logged in Progress, Body') : tick(k, ITEMS[k], x.done[k])).join('')}
-      ${p.items.includes('sg') ? `<button class="b y" data-sgo="1" style="margin-top:8px;width:100%">${x.done.sg ? 'Short game ✓ · view or change' : 'Log short game'}</button>` : ''}
-      ${strK ? `<button class="b y" data-ses="${strK === 'strA' ? 'A' : 'B'}" style="margin-top:8px;width:100%">Log ${strK === 'strA' ? 'Strength A' : 'Strength B'}</button>` : ''}
-      <div class="sub" style="margin-top:10px">Did something else today? Tap it:</div>
-      <div>${p.items.includes('round') ? '' : [9, 18].map(n => `<button class="chip${x.done.round === n || (n === 18 && x.done.round === true) ? ' on' : ''}" data-round="${n}">${x.done.round === n ? '✓ ' : ''}${n}-hole round</button>`).join('')}${extras.filter(k => k !== 'round').map(k => `<button class="chip${x.done[k] ? ' on' : ''}" data-tick="${k}">${x.done[k] ? '✓ ' : ''}${esc(ITEMS[k].split(' (')[0])}</button>`).join('')}</div></div>`;
-    h += `<div class="card"><b>Every day</b>${DAILY.map(k => tick(k, ITEMS[k], x.done[k])).join('')}</div>`;
-    h += `<details class="card"><summary><b>Week of ${esc(short(ws))}</b><span class="big">${sc.pct}%</span></summary>
-      <div class="sub">Share of this week's targets done so far.</div>
-      <div class="wk">${sc.rows.map(r => `<div class="${r.n >= r.of ? 'pos' : ''}">${esc(r.name)}</div><div class="${r.n >= r.of ? 'pos' : ''}" style="text-align:right">${r.n} of ${r.of}</div>`).join('')}</div>
-      ${morningRow(ws)}</details>`;
-    h += `<div class="grp"><button class="li" data-ses="A">Strength A<i>›</i></button><button class="li" data-ses="B">Strength B<i>›</i></button><button class="li" data-view="speed">Speed<i>›</i></button></div>`;
+    h += rings(sc, ws);
+    h += numbersCard(x, w);
+    // Something done that was not in the plan joins the list as a ticked row; the rest waits behind "+ Something else".
+    const isDone = k => !!x.done[k], open = extras.filter(k => !isDone(k));
+    h += `<div class="card"><div class="sub cap">${esc(FULL[parse(D).getDay()])}'s plan</div>${p.note ? `<div class="sub" style="margin-top:4px">${esc(p.note)}</div>` : ''}
+      ${[...p.items, ...extras.filter(isDone)].map(k => planRow(k, x)).join('')}
+      <button class="more" data-more="1" aria-expanded="${MORE}">${MORE ? '− Close' : '+ Something else'}</button>
+      ${MORE ? `<div>${open.map(k => k === 'round' ? [9, 18].map(n => `<button class="chip" data-round="${n}">${n}-hole round</button>`).join('')
+        : `<button class="chip" ${k === 'strA' ? 'data-ses="A"' : k === 'strB' ? 'data-ses="B"' : k === 'sg' ? 'data-sgo="1"' : `data-tick="${k}"`}>${esc(ROWNAME[k] || ITEMS[k].split(' (')[0])}</button>`).join('')}</div>` : ''}</div>`;
+    h += `<div class="card"><div class="sub cap">Every day</div>${DAILY.map(k => tick(k, ITEMS[k], x.done[k])).join('')}</div>`;
     return h;
   }
-  function rings(sc) {
+  // Open or closed parts of the Today screen; all close again when the day changes.
+  let NUMOPEN = false, MORE = false, WKOPEN = false;
+  const foldAll = () => { NUMOPEN = MORE = WKOPEN = false; };
+  const ROWNAME = { strA: 'Strength A', strB: 'Strength B', sg: 'Short game' };
+  // Elbow and shoulder: the scales until both are in, then one line. Warnings always show.
+  function numbersCard(x, w) {
+    const both = x.elbow != null && x.shoulder != null, warn = w.map(t => `<div class="warn">${esc(t)}</div>`).join('');
+    if (both && !NUMOPEN) return `<div class="card"><div class="nums"><span>Elbow <b>${x.elbow}</b> · Shoulder <b>${x.shoulder}</b></span><button class="lnk" data-numopen="1" aria-label="Change elbow and shoulder numbers">Change</button></div>${warn}</div>`;
+    return `<div class="card"><div class="nums"><span class="sub cap">Morning numbers</span>${both ? '<button class="lnk" data-numopen="0">Done</button>' : ''}</div>
+      <label>Elbow</label>${scale('elbow', x.elbow)}<label>Shoulder</label>${scale('shoulder', x.shoulder)}${warn}</div>`;
+  }
+  // Rows with a page behind them: the circle ticks, the rest of the row opens the page.
+  function planRow(k, x) {
+    if (k === 'round') return roundRow(x.done.round);
+    if (k === 'weigh' && weighed(D)) {
+      const m = B.body.filter(e => !e.del && e.date === D).sort((a, b) => (b.u || 0) - (a.u || 0))[0];
+      return tick(k, ITEMS[k], true, [m.w != null ? m.w + ' lb' : '', m.waist != null ? m.waist + ' in' : ''].filter(Boolean).join(' · ') || 'Logged in Progress, Body');
+    }
+    if (!ROWNAME[k]) return tick(k, ITEMS[k], x.done[k]);
+    let sub, go;
+    if (k === 'sg') {
+      go = 'data-sgo="1"';
+      const c = [['sgLine', 'Line'], ['sgRough', 'Rough'], ['sgSand', 'Sand']].filter(([f]) => x[f] != null).map(([f, l]) => l + ' ' + x[f]).join(' · ');
+      sub = c || (sgCard(D) ? 'Rough and Sand card, 40 min' : planFor(D).items.includes('ptv') ? 'Putting and chipping only, after PT' : 'Games for your top leaks');
+    } else {
+      const S = k === 'strA' ? 'A' : 'B', n = SESS[S].filter(id => liftOn(id, D)).length;
+      go = `data-ses="${S}"`; sub = n ? `${n} of ${SESS[S].length} logged` : SESS[S].length + ' exercises';
+    }
+    const on = !!x.done[k];
+    return `<div class="pr${on ? ' on' : ''}"><button class="tk${on ? ' on' : ''}" data-tick="${k}" aria-pressed="${on}" aria-label="${ROWNAME[k]} done"><span class="bx"></span></button>
+      <button class="go" ${go}><span>${ROWNAME[k]}<small>${esc(sub)}</small></span><i>›</i></button></div>`;
+  }
+  function rings(sc, ws) {
     const c = weekCounts(weekStart(D)), g = (ks, n) => Math.min(n, ks.reduce((a, k) => a + (c[k] || 0), 0));
     const T = {}; targetsFor(weekStart(D)).forEach(t => t.k.forEach(k => { T[k] = t.n; }));
     const tg = ks => T[ks[0]] || 0, n = ks => ks.reduce((a, k) => a + (c[k] || 0), 0), g2 = ks => tg(ks) ? g(ks, tg(ks)) : 0;
     const ring = (lab, groups, col, col2) => { const of = groups.reduce((a, ks) => a + tg(ks), 0); return [lab, of ? groups.reduce((a, ks) => a + g2(ks), 0) : groups.reduce((a, ks) => a + n(ks), 0), of, col, col2]; };
     const R = [ring('Train', [['tbody'], ['strA', 'strB']], '#FFD60A', '#FFD60A'), ring('Practice', [['tswing'], ['sg']], '#FF7A1A', '#FF7A1A'), ring('Play', [['round']], '#0A84FF', '#409CFF')];
     const arc = (r, f, col) => { const C = 2 * Math.PI * r; return `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${col}" stroke-opacity=".22" stroke-width="12"/>` + (f > 0 ? `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C * Math.min(f, 1)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/>` : ''); };
-    return `<div class="card rg"><svg width="104" height="104" viewBox="0 0 120 120" role="img" aria-label="This week: ${R.map(r => `${r[0]} ${r[1]}${r[2] ? ' of ' + r[2] : ' done'}`).join(', ')}">${R.map((r, i) => arc(52 - 14 * i, r[2] ? r[1] / r[2] : 0, r[3])).join('')}</svg>
-      <div class="rl"><div class="sub cap">This week</div>${R.map(r => `<div><span style="color:${r[4]}">${r[0]}</span><span>${r[1] % 1 ? r[1].toFixed(1) : r[1]}${r[2] ? ' of ' + r[2] : ' done, optional'}</span></div>`).join('')}</div></div>`;
+    return `<div class="card"><div class="rg"><svg width="96" height="96" viewBox="0 0 120 120" role="img" aria-label="This week: ${R.map(r => `${r[0]} ${r[1]}${r[2] ? ' of ' + r[2] : ' done'}`).join(', ')}">${R.map((r, i) => arc(52 - 14 * i, r[2] ? r[1] / r[2] : 0, r[3])).join('')}</svg>
+      <div class="rl"><button class="wkb" data-wk="1" aria-expanded="${WKOPEN}"><span class="sub cap">This week</span><b>${sc.pct}%<i>${WKOPEN ? '⌄' : '›'}</i></b></button>${R.map(r => `<div><span style="color:${r[4]}">${r[0]}</span><span>${!r[2] && !r[1] ? 'none planned' : (r[1] % 1 ? r[1].toFixed(1) : r[1]) + (r[2] ? ' of ' + r[2] : ' done')}</span></div>`).join('')}</div></div>
+      ${WKOPEN ? `<div class="sub" style="margin-top:12px">Week of ${esc(short(ws))}: ${sc.pct}% of the targets done so far.</div>
+      <div class="wk">${sc.rows.map(r => `<div class="${r.n >= r.of ? 'pos' : ''}">${esc(r.name)}</div><div class="${r.n >= r.of ? 'pos' : ''}" style="text-align:right">${r.n} of ${r.of}</div>`).join('')}</div>${morningRow(ws)}` : ''}</div>`;
   }
   let HEDIT = false;
   function hcpCard() {
@@ -567,7 +595,10 @@
     if (ds.gospeed) { if (window.show) window.show('today'); VIEW = 'speed'; render(); window.scrollTo(0, 0); return; }
     if (ds.bddel) { const x = B.body.find(s => String(s.id) === ds.bddel); if (x) { x.del = true; x.u = Date.now(); save(); render(); } return; }
     if (ds.spdel) { const x = B.speed.find(s => String(s.id) === ds.spdel); if (x) { x.del = true; x.u = Date.now(); save(); render(); } return; }
-    if (ds.nav) { D = +ds.nav === 0 ? today() : addDays(D, +ds.nav); render(); return; }
+    if (ds.numopen) { NUMOPEN = ds.numopen === '1'; render(); return; }
+    if (ds.more) { MORE = !MORE; render(); return; }
+    if (ds.wk) { WKOPEN = !WKOPEN; render(); return; }
+    if (ds.nav) { foldAll(); D = +ds.nav === 0 ? today() : addDays(D, +ds.nav); render(); return; }
     if (ds.round) { const x = day(D), n = +ds.round; x.done.round = (x.done.round === n || (n === 18 && x.done.round === true)) ? false : n; touch(D); save(); render(); return; }
     if (ds.hedit) { HEDIT = ds.hedit === '1'; render(); return; }
     if (ds.hsave) {
@@ -614,7 +645,7 @@
 
   // Back to today when the app comes back after midnight.
   let lastToday = today();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (today() !== lastToday) { lastToday = today(); D = today(); VIEW = 'main'; } render(); pull(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (today() !== lastToday) { lastToday = today(); D = today(); VIEW = 'main'; foldAll(); } render(); pull(); } });
 
   window.BodyApp = { render, pull, merge, weekScore, _data: () => B, wkSet, weekStart, addDays, short,
     wkFull: ws => { const o = wkSet(ws), over = {}; for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (ovrOn(d)) over[DOW[parse(d).getDay()]] = OVR[d]; } o.over = over; return o; }, today: () => today(),
