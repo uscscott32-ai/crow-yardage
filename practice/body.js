@@ -47,7 +47,19 @@
   // Default week: PT Thursday, rounds Friday and Sunday. Set per week on the Week tab (saved in body.json wk).
   const WK0 = { pt: 'Thu', rounds: ['Fri', 'Sun'] };
   const WKPRESET = { '2026-12-21': { pt: 'Tue', rounds: [] } }; // Scott, Dec 20: PT Tue Dec 22 at noon; no round this week (family in town), body and swing week
-  const OFF = { '2026-12-25': 'Christmas. Day off.' };
+  // Fixed days for special weeks (items for Today, fixed + blocks for the Week tab).
+  // Week of Dec 21 (Room, Dec 20, per Body Program v2): PT Tue noon, no rounds, Christmas off.
+  const SG = (min, label) => ({ slot: 'green', min, hardCap: 30, label }), SW = { slot: 'swing', min: 5, label: 'Scored in the swing session' };
+  const OVR = {
+    '2026-12-21': { items: ['weigh', 'tbody', 'strA', 'sg'], note: 'Weigh-in first. Body session 1, Strength A, then short game.', fixed: ['Weigh-in and waist', 'Titleist body session 1', 'Strength A at the gym (40 min)'], blocks: [SG(60, 'Short game')] },
+    '2026-12-22': { items: ['tbody', 'ptv'], note: 'Body session 2 before PT at noon. Nothing physical after PT.', fixed: ['Titleist body session 2, before PT', 'PT at noon; nothing physical after'], blocks: [] },
+    '2026-12-23': { items: ['tbody', 'tswing', 'strB'], note: 'Body session 3, swing session (40 balls, cold-start five first), then Strength B.', fixed: ['Titleist body session 3', 'Swing session (40 balls), then Strength B (40 min)'], blocks: [SW] },
+    '2026-12-24': { items: ['tbody', 'sg'], note: 'Body session 4, then short game.', fixed: ['Titleist body session 4'], blocks: [{ slot: 'sgrange', min: 45, hardCap: 30, label: 'Short game: range bunker and rough area' }] },
+    '2026-12-25': { items: [], note: 'Christmas. Day off.', fixed: ['Christmas. Day off'], blocks: [] },
+    '2026-12-26': { items: ['tswing'], note: 'Swing session (40 balls, cold-start five first).', fixed: ['Swing session (40 balls)'], blocks: [SW] },
+    '2026-12-27': { items: [], note: 'Rest.', fixed: ['Rest'], blocks: [] }
+  };
+  const ovrOn = D => OVR[D] && !((B && B.wk) || {})[weekStart(D)]; // a week Scott edits on the Week tab drops the fixed layout
   const wkSet = ws => { const o = Object.assign({}, WK0, WKPRESET[ws] || {}, ((B && B.wk) || {})[ws] || {}); delete o.u; return o; };
   // The plan for one date: PT day swaps with Thursday (body session before PT, putting only after);
   // round days get the warm-up and round; default round days without a round become short game (Fri) or review (Sun).
@@ -68,7 +80,7 @@
       if (dow === 'Fri') { p.items.push('sg'); p.note = 'No round today. Short game or putting, or rest.'; }
       else p.note = 'No round today. Weigh-in and the week review.';
     }
-    if (OFF[D]) p = { items: [], note: OFF[D] };
+    if (ovrOn(D)) p = { items: OVR[D].items.slice(), note: OVR[D].note };
     return p;
   }
   function targetsFor(ws) {
@@ -555,7 +567,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (today() !== lastToday) { lastToday = today(); D = today(); VIEW = 'main'; } render(); pull(); } });
 
   window.BodyApp = { render, pull, merge, weekScore, _data: () => B, wkSet, weekStart, addDays, short,
-    wkFull: ws => { const o = wkSet(ws), off = {}; for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (OFF[d]) off[DOW[parse(d).getDay()]] = OFF[d]; } o.off = off; return o; }, today: () => today(),
+    wkFull: ws => { const o = wkSet(ws), over = {}; for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (ovrOn(d)) over[DOW[parse(d).getDay()]] = OVR[d]; } o.over = over; return o; }, today: () => today(),
     setWk: (ws, o) => { B.wk = B.wk || {}; B.wk[ws] = Object.assign(wkSet(ws), o, { u: Date.now() }); save(); render(); } };
   render(); pull();
 })();

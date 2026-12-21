@@ -268,10 +268,10 @@
   ];
   const PART_ORDER = { Build: 0, Play: 1, Test: 2, Pressure: 3 };
 
-  // This week's days, with the PT day and round days set on the Week tab (S = { pt, rounds, off: { Fri: 'text' } }).
+  // This week's days, with the PT day and round days set on the Week tab (S = { pt, rounds, over: { Fri: { fixed, blocks } } }; over wins).
   // PT day swaps with Thursday; round days get the round; default round days without one get short game (Fri) or the review (Sun).
   function weekDays(S) {
-    S = Object.assign({ pt: 'Thu', rounds: ['Fri', 'Sun'], off: {} }, S || {});
+    S = Object.assign({ pt: 'Thu', rounds: ['Fri', 'Sun'], over: {} }, S || {});
     const by = d => WEEK.find(x => x.day === d), pt = S.pt;
     return WEEK.map(w => {
       const dow = w.day; let d;
@@ -283,7 +283,7 @@
       const isR = S.rounds.includes(dow), hasR = d.fixed.some(f => /holes walked|round walked/.test(f));
       if (isR && !hasR) d = { day: dow, fixed: [...(dow === 'Sun' ? ['Weigh-in and waist'] : []), ...(d.fixed.some(f => /PT visit/.test(f)) ? ['PT visit (check the round with the PT)'] : []), 'Elbow warm-up, then a round walked (Shot Scope on)', ...(dow === 'Sun' ? ['Sunday review'] : [])], blocks: [] };
       else if (!isR && hasR) d = dow === 'Fri' ? { day: dow, fixed: ['No round today'], blocks: [{ slot: 'green', min: 25, hardCap: 15, label: 'Short game or putting (or rest)' }] } : { day: dow, fixed: ['Weigh-in and waist', 'No round today', 'Sunday review'], blocks: [] };
-      if (S.off[dow]) d = { day: dow, fixed: [S.off[dow]], blocks: [] };
+      if (S.over[dow]) d = { day: dow, fixed: S.over[dow].fixed, blocks: S.over[dow].blocks };
       return d;
     });
   }
