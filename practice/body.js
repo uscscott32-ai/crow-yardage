@@ -59,7 +59,7 @@
     '2026-12-26': { items: ['tswing'], note: 'Swing session (40 balls, cold-start five first).', fixed: ['Swing session (40 balls)'], blocks: [SW] },
     '2026-12-27': { items: [], note: 'Rest.', fixed: ['Rest'], blocks: [] }
   };
-  const ovrOn = D => OVR[D] && !((B && B.wk) || {})[weekStart(D)]; // a week Scott edits on the Week tab drops the fixed layout
+  const ovrOn = D => { if (!OVR[D]) return false; const ws = weekStart(D), w = ((B && B.wk) || {})[ws], q = WKPRESET[ws]; return !w || (q && w.pt === q.pt && w.rounds.join() === q.rounds.join()); }; // the fixed layout holds while the week matches its preset
   const wkSet = ws => { const o = Object.assign({}, WK0, WKPRESET[ws] || {}, ((B && B.wk) || {})[ws] || {}); delete o.u; return o; };
   // The plan for one date: PT day swaps with Thursday (body session before PT, putting only after);
   // round days get the warm-up and round; default round days without a round become short game (Fri) or review (Sun).

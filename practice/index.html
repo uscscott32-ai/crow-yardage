@@ -369,7 +369,7 @@ function renderPlan() {
       return `<div class="wks"><b>Week of ${esc(BA.short(ws))}</b>${ws === ws0 ? ' <span class="sub">· the schedule below</span>' : ''}
       <div class="wkr"><span class="sub">PT day</span>${[...D7, 'none'].map(d => `<button class="chip${S.pt === d ? ' on' : ''}" data-wpt="${d}" data-ws="${ws}">${d === 'none' ? 'No PT' : d}</button>`).join('')}</div>
       <div class="wkr"><span class="sub">Rounds</span>${D7.map(d => `<button class="chip${S.rounds.includes(d) ? ' on' : ''}" data-wrd="${d}" data-ws="${ws}">${d}</button>`).join('')}</div></div>`; }).join('') +
-      `<div class="sub" style="margin-top:6px">Tap to set the PT day and round days. The schedule below and the Today tab follow it.${ws0 <= '2026-12-21' ? ' Changing the week of Dec 21 swaps its holiday layout for the standard week.' : ''}</div>`;
+      `<div class="sub" style="margin-top:6px">Tap to set the PT day and round days. The schedule below and the Today tab follow it.${ws0 <= '2026-12-21' ? ' Changing the week of Dec 21 swaps its holiday layout for the standard week; set it back to PT Tue and no rounds to restore it.' : ''}</div>`;
     $('wkset').onclick = e => { const b = e.target.closest('[data-ws]'); if (!b) return; const ws = b.dataset.ws, S = BA.wkSet(ws);
       if (b.dataset.wpt) BA.setWk(ws, { pt: b.dataset.wpt });
       else { const r = S.rounds.includes(b.dataset.wrd) ? S.rounds.filter(x => x !== b.dataset.wrd) : [...S.rounds, b.dataset.wrd]; BA.setWk(ws, { rounds: r }); }
@@ -459,11 +459,11 @@ fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then
 
 render(); pull();
 </script>
-<script src="body.js?v=9"></script>
+<script src="body.js?v=10"></script>
 <script>
 render(); // again, now the week setup from the body log is loaded
 // Auto-update: the home-screen app keeps old files, so reload when version.txt is newer than this page.
-const APPVER = '2026-12-21b';
+const APPVER = '2026-12-21c';
 async function checkVer() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
