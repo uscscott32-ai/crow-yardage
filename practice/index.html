@@ -61,6 +61,12 @@ dialog h3{margin:0 0 4px}
 .tk .bx{flex:0 0 26px;height:26px;border-radius:7px;border:2px solid var(--mute);display:grid;place-items:center;font-weight:800}
 .tk.on .bx{background:var(--good);border-color:var(--good);color:#0b1a13}.tk.on>span:last-child{color:var(--mute)}
 #wkset .wks{margin-bottom:10px}#wkset .wkr{margin-top:4px}#wkset .wkr .sub{display:inline-block;width:58px}
+.nums{display:flex;justify-content:space-between;align-items:center;gap:12px}.nums b{color:var(--y)}
+.lnk,.more{background:none;border:0;color:var(--y);font:inherit;font-size:15px;min-height:44px;margin:-10px 0;padding:0 0 0 12px}.more{display:block;margin:0;padding:0}
+.pr{display:flex;border-top:.5px solid var(--line)}.pr .tk{flex:0 0 36px;width:36px;border-top:0}
+.pr .go{flex:1;display:flex;justify-content:space-between;align-items:center;min-height:48px;padding:8px 0;border:0;background:none;color:var(--ink);font:inherit;font-size:17px;text-align:left}.pr.on .go{color:var(--mute)}
+.pr small{display:block;font-size:13px;color:var(--mute)}.pr i,.wkb i{font-style:normal;color:#636366;font-size:22px;margin-left:8px}
+.rl>.wkb{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;margin:-10px 0 -6px;padding:0;border:0;background:none;color:var(--y);font:inherit;font-size:17px}.wkb b{display:flex;align-items:center}
 .sgl{padding-left:20px;margin:8px 0}.sgl li{margin:6px 0}
 button.chip{font:inherit;font-size:14px;color:var(--ink)}button.chip.on{border-color:var(--good);color:var(--good)}
 .warn{margin-top:8px;padding:8px 10px;border-radius:10px;background:#3a1d17;color:#ffd2c7;font-size:14px}
@@ -459,11 +465,11 @@ fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then
 
 render(); pull();
 </script>
-<script src="body.js?v=11"></script>
+<script src="body.js?v=12"></script>
 <script>
 render(); // again, now the week setup from the body log is loaded
 // Auto-update: the home-screen app keeps old files, so reload when version.txt is newer than this page.
-const APPVER = '2026-12-21d';
+const APPVER = '2026-12-21e';
 async function checkVer() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
