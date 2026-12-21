@@ -268,13 +268,33 @@
   ];
   const PART_ORDER = { Build: 0, Play: 1, Test: 2, Pressure: 3 };
 
-  function buildWeek(plan, log, today) {
+  // This week's days, with the PT day and round days set on the Week tab (S = { pt, rounds, off: { Fri: 'text' } }).
+  // PT day swaps with Thursday; round days get the round; default round days without one get short game (Fri) or the review (Sun).
+  function weekDays(S) {
+    S = Object.assign({ pt: 'Thu', rounds: ['Fri', 'Sun'], off: {} }, S || {});
+    const by = d => WEEK.find(x => x.day === d), pt = S.pt;
+    return WEEK.map(w => {
+      const dow = w.day; let d;
+      if (pt === 'none' && dow === 'Thu') d = { fixed: ['Titleist body session 4', 'No PT this week'], blocks: [{ slot: 'green', min: 25, hardCap: 15, label: 'Short game' }] };
+      else if (pt !== 'Thu' && pt !== 'none' && dow === pt) d = by('Thu');
+      else if (pt !== 'Thu' && pt !== 'none' && dow === 'Thu') { const b = by(pt); d = { fixed: [...b.fixed.map(f => f.replace(/ before PT$/, '')), 'Moved from ' + pt + ' (PT is on ' + pt + ' this week)'], blocks: b.blocks }; }
+      else d = w;
+      d = { day: dow, fixed: d.fixed.slice(), blocks: d.blocks };
+      const isR = S.rounds.includes(dow), hasR = d.fixed.some(f => /holes walked|round walked/.test(f));
+      if (isR && !hasR) d = { day: dow, fixed: [...(dow === 'Sun' ? ['Weigh-in and waist'] : []), ...(d.fixed.some(f => /PT visit/.test(f)) ? ['PT visit (check the round with the PT)'] : []), 'Elbow warm-up, then a round walked (Shot Scope on)', ...(dow === 'Sun' ? ['Sunday review'] : [])], blocks: [] };
+      else if (!isR && hasR) d = dow === 'Fri' ? { day: dow, fixed: ['No round today'], blocks: [{ slot: 'green', min: 25, hardCap: 15, label: 'Short game or putting (or rest)' }] } : { day: dow, fixed: ['Weigh-in and waist', 'No round today', 'Sunday review'], blocks: [] };
+      if (S.off[dow]) d = { day: dow, fixed: [S.off[dow]], blocks: [] };
+      return d;
+    });
+  }
+
+  function buildWeek(plan, log, today, S) {
     const pool = [];
     const t = today ? Date.parse(today) : Date.now();
     const recentTest = id => (log || []).some(e => e.game === id && t - Date.parse(e.date) < 28 * 864e5);
     plan.items.forEach((it, rank) => it.games.filter(g => !g.locked).forEach(g => pool.push(Object.assign({ rank, leakName: it.leak.name, leakId: it.leak.id }, g))));
     const used = {}; // times each game is used this week
-    const days = WEEK.map(d => ({ day: d.day, fixed: d.fixed, blocks: d.blocks.map(b => {
+    const days = weekDays(S).map(d => ({ day: d.day, fixed: d.fixed, blocks: d.blocks.map(b => {
       let left = b.min, hard = 0; const games = [];
       const fits = g => g.slot === b.slot && !(g.part === 'Test' && g.id !== 'cold5' && (used[g.id] || recentTest(g.id))) && g.min <= left && (b.hardCap == null || hard + (g.hard || 0) <= b.hardCap);
       // Pass 1: one game per top leak, in leak order. Pass 2: fill remaining time, least-used first.
