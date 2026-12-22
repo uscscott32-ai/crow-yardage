@@ -648,6 +648,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (today() !== lastToday) { lastToday = today(); D = today(); VIEW = 'main'; foldAll(); } render(); pull(); } });
 
   window.BodyApp = { render, pull, merge, weekScore, _data: () => B, wkSet, weekStart, addDays, short,
+    sgHist: () => Object.entries(B.days || {}).map(([date, x]) => ({ date, t: x.t || 0, parts: [['Line', x.sgLine], ['Rough', x.sgRough], ['Sand', x.sgSand]].filter(([, n]) => n != null) })).filter(x => x.parts.length),
     wkFull: ws => { const o = wkSet(ws), over = {}; for (let i = 0; i < 7; i++) { const d = addDays(ws, i); if (ovrOn(d)) over[DOW[parse(d).getDay()]] = OVR[d]; } o.over = over; return o; }, today: () => today(),
     setWk: (ws, o) => { B.wk = B.wk || {}; B.wk[ws] = Object.assign(wkSet(ws), o, { u: Date.now() }); save(); render(); } };
   render(); pull();
