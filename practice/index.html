@@ -234,6 +234,7 @@ function show(v) {
   if (v !== 'setup') TAB = v;
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.v === v));
   ['today', 'leaks', 'plan', 'log', 'setup'].forEach(k => $('v-' + k).classList.toggle('hidden', k !== v));
+  if (v === 'log') renderLog(); // picks up short-game counts saved on Today
   $('gear').classList.toggle('on', v === 'setup');
   window.scrollTo(0, 0);
 }
@@ -416,10 +417,14 @@ function renderLog() {
   if (!sel.options.length) {
     CrowDrills.GAMES.forEach(g => { const o = document.createElement('option'); o.value = g.id; o.textContent = g.name; sel.appendChild(o); });
     sel.addEventListener('change', showGame); showGame();
-    $('lgDate').value = new Date().toISOString().slice(0, 10);
+    $('lgDate').value = new Date().toLocaleDateString('en-CA'); // the phone's own date (UTC gave tomorrow after 4 pm)
   }
   const names = Object.fromEntries(CrowDrills.GAMES.map(g => [g.id, g.name]));
-  $('lgTable').innerHTML = '<tr><th>Date</th><th>Game</th><th>Score</th></tr>' + LOG.slice().reverse().slice(0, 40).map(e => `<tr><td>${esc(e.date)}</td><td>${esc(names[e.game] || e.game)}</td><td>${esc(e.score)}</td></tr>`).join('');
+  // games logged here, plus the Rough and Sand counts saved with the day on Today (read only, nothing is stored twice)
+  const rows = LOG.map(e => ({ date: e.date, t: e.t, game: esc(names[e.game] || e.game), score: esc(e.score) }))
+    .concat((window.BodyApp ? BodyApp.sgHist() : []).map(x => ({ date: x.date, t: x.t, game: 'Rough and Sand<div class="sub">out of 10</div>', score: x.parts.map(([l, n]) => `<span style="white-space:nowrap">${l} ${esc(n)}</span>`).join(' · ') })))
+    .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : b.t - a.t);
+  $('lgTable').innerHTML = '<tr><th>Date</th><th>Game</th><th>Score</th></tr>' + rows.slice(0, 40).map(r => `<tr><td style="white-space:nowrap">${esc(r.date)}</td><td>${r.game}</td><td>${r.score}</td></tr>`).join('');
 }
 function showGame() {
   const g = CrowDrills.GAMES.find(x => x.id === $('lgGame').value);
@@ -465,11 +470,11 @@ fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then
 
 render(); pull();
 </script>
-<script src="body.js?v=12"></script>
+<script src="body.js?v=13"></script>
 <script>
 render(); // again, now the week setup from the body log is loaded
 // Auto-update: the home-screen app keeps old files, so reload when version.txt is newer than this page.
-const APPVER = '2026-12-21e';
+const APPVER = '2026-12-22a';
 async function checkVer() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
