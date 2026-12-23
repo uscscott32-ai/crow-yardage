@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Caddie 9.9">
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
 <title>Caddie 9.9</title>
 <style>
 :root{--bg:#0d1f17;--card:#143024;--ink:#eef3ee;--mute:#a9bcb0;--y:#f2c230;--line:#24483a}
@@ -276,15 +276,16 @@ dialog .grp{background:var(--fill)}
 </nav>
 </section>
 <dialog id="set"><h2 style="margin-top:0">Settings</h2><h3>Your carries</h3>
-<p class="gps">Stock-temperature carries (°F below). Saved on this phone only.</p>
+<p class="gps">Stock-temperature carries (°F below). Backed up with your data key.</p>
 <table id="ct"></table>
 <p><label>Carries measured at °F <input id="base" type="number" value="70"></label></p>
 <h3>Tees</h3><p><select class="teesel" style="font-size:16px;padding:6px;border-radius:8px"></select></p>
 <h3>Reminder line</h3><p><label class="sw"><input type="checkbox" id="qset"> Show "What is this shot asking for?" above the club</label></p>
 <h3>Pocket mode</h3><p><label class="sw"><input type="checkbox" id="pkset"> Keep the screen awake on the hole screen, dimmed to the yardages after <select id="pkidle" style="font-size:16px"><option value="15">15 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label><br><span class="gps">Needs iOS 18.4 or later. Turn the phone's brightness down a notch for the round; the side button still locks it.</span></p>
 <h3>Strokes gained data key</h3>
-<p class="gps">The same GitHub key you pasted into Chasing 9.9. Each home-screen app keeps its own storage, so paste it here too. Used only to read your Shot Scope data.</p>
+<p class="gps">The same GitHub key you pasted into Chasing 9.9. Each home-screen app keeps its own storage, so paste it here too. It reads your Shot Scope data and backs up your rounds and settings.</p>
 <p><input id="ghkey" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%"></p>
+<p><button type="button" id="keycp" style="width:100%">Copy key</button></p>
 <h3>Practice green read</h3>
 <p><label class="sw"><input type="checkbox" id="grset"> Show putt read (practice only, hidden in posted rounds)</label></p>
 <p><label>Green speed (stimp) <input id="stimp" type="number" step="0.5" value="10"></label></p>
@@ -772,10 +773,11 @@ async function sgShow(r){const el=$("hvsg");if(!r.t0&&!r.t1){el.innerHTML="";ret
  <div class="b5">${[["Total",t.all],["Tee",t.T],["Approach",t.A],["Short",t.S],["Putting",t.P]].map(([l,v])=>`<div><b class="${v>=0?"ok":"no"}">${f(v)}</b><span>${l}</span>${n<18?`<small>${f(v*18/n)} /18</small>`:""}</div>`).join("")}</div>`+b5Round(best)}
 
 $("ghkey").value=ld("cy_ghkey","");$("ghkey").onchange=()=>{sv("cy_ghkey",$("ghkey").value.trim());localStorage.removeItem("cy_slim")};
+$("keycp").onclick=async()=>{const k=$("ghkey").value.trim();let m="No key saved here";if(k)try{await navigator.clipboard.writeText(k);m="Copied"}catch(e){m="Could not copy"}$("keycp").textContent=m;setTimeout(()=>$("keycp").textContent="Copy key",2000)};
 /* ===== Backup: rounds, the round in progress and settings saved to data/caddie.json in the private data repo ===== */
-const CK=["cy_hist","cy_round","cy_del","cy_carries","cy_base","cy_tee","cy_stimp","cy_bmul","cy_gr","cy_showrun","cy_h0","cy_quote"];
+const CK=["cy_hist","cy_round","cy_del","cy_carries","cy_base","cy_tee","cy_stimp","cy_bmul","cy_gr","cy_showrun","cy_h0","cy_quote","cy_posted","cy_pocket","cy_pkidle"];
 $("qset").checked=ld("cy_quote",true);document.body.classList.toggle("noq",!$("qset").checked);$("qset").onchange=()=>{sv("cy_quote",$("qset").checked);document.body.classList.toggle("noq",!$("qset").checked)};
-let cTimer=0,cDue=0,cBusy=false,cReady=false;
+let cTimer=0,cDue=0,cBusy=false,cReady=false,cReload=false;
 const cKey=()=>ld("cy_ghkey","")||GLS("tok"),cRepo=()=>GLS("repo")||"uscscott32-ai/crow-practice-data";
 const rid=r=>r.t0||r.t1||null;
 function cloudMark(k){if(!CK.includes(k)||!cReady||k==="cy_slim")return;sv0("cy_dirty",true);const due=Date.now()+(k==="cy_round"?90000:4000);if(!cTimer||due<cDue){clearTimeout(cTimer);cDue=due;cTimer=setTimeout(()=>{cTimer=0;cloudPush()},due-Date.now())}syncNote()}
@@ -788,7 +790,8 @@ function mergeIn(d){if(!d)return false;let ch=false;const del=new Set([...ld("cy
  const n0=hist.length;hist=hist.filter(r=>!del.has(rid(r)));if(hist.length!==n0)ch=true;
  if(ch){hist.sort((a,b)=>(b.t1||b.t0||0)-(a.t1||a.t0||0));hist=hist.slice(0,200);sv0("cy_hist",hist)}
  if(!rnd&&d.round&&d.round.t0&&!del.has(rid(d.round))&&!have.has(rid(d.round))&&!ld("cy_closed",[]).includes(rid(d.round))&&!d.round.t1&&Date.now()-(d.round.ts||d.round.t0)<6*3600e3){rnd=d.round;sv0("cy_round",rnd);ch=true}
- if(localStorage.getItem("cy_carries")==null&&d.settings&&d.settings.cy_carries){Object.entries(d.settings).forEach(([k,v])=>sv0(k,v));ch=true;if(!sessionStorage.getItem("cy_rs")){sessionStorage.setItem("cy_rs","1");setTimeout(()=>location.reload(),300)}}
+ // first backup check on this phone (a new home-screen icon starts empty): take the saved settings
+ if(!ld("cy_synced",0)&&d.settings&&Object.keys(d.settings).length&&!sessionStorage.getItem("cy_rs")){Object.entries(d.settings).forEach(([k,v])=>{if(CK.includes(k))sv0(k,v)});ch=true;cReload=true}
  return ch}
 async function cloudPush(){if(!cKey()||cBusy)return;cBusy=true;clearTimeout(cTimer);cTimer=0;
  try{for(let a=0;a<2;a++){const{d,sha}=await cGet();mergeIn(d);const body=JSON.stringify(snap());
@@ -798,7 +801,9 @@ async function cloudPush(){if(!cKey()||cBusy)return;cBusy=true;clearTimeout(cTim
  catch(e){sv0("cy_syncerr",String(e.message||e))}finally{cBusy=false;syncNote()}}
 async function cloudStart(){if(!cKey()){cReady=true;syncNote();return}
  try{const{d}=await cGet();const ch=mergeIn(d);cReady=true;if(ch){if(typeof setTee==="function")setTee(ld("cy_tee",tee));carries=ld("cy_carries",carries);base=ld("cy_base",base);homeDraw();scChip();draw()}
-  if(ld("cy_dirty",false)||!d||ch)cloudPush();else syncNote()}catch(e){cReady=true;sv0("cy_syncerr",String(e.message||e));syncNote()}}
+  const stale=!d||JSON.stringify(snap().settings)!==JSON.stringify(d.settings||{});
+  if(ld("cy_dirty",false)||stale||ch)await cloudPush();else{sv0("cy_synced",Date.now());syncNote()}
+  if(cReload){cReload=false;sessionStorage.setItem("cy_rs","1");location.reload()}}catch(e){cReady=true;sv0("cy_syncerr",String(e.message||e));syncNote()}}
 function syncNote(){const el=$("hmsync");if(!el)return;if(!cKey()){el.textContent="Not backed up yet: paste your data key in Settings to save rounds off the phone.";return}
  const t=ld("cy_synced",0),dirty=ld("cy_dirty",false);el.textContent=dirty?(cBusy?"Backing up…":"Changes waiting to back up."):t?`Backed up ${new Date(t).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}.`:"Backup ready."}
 document.addEventListener("visibilitychange",()=>{if(document.hidden){if(ld("cy_dirty",false))cloudPush()}else if(ld("cy_dirty",false))cloudPush()});
@@ -926,8 +931,8 @@ setInterval(()=>{const want=pkOn()&&onHole();if(want)wlGet();else{wlDrop();$("po
 $("pocket").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();pkWake()});
 $("pocket").addEventListener("click",e=>{e.preventDefault();e.stopPropagation()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)pkWake()});
-$("pkset").checked=pkOn();$("pkset").onchange=()=>{sv0("cy_pocket",$("pkset").checked);if(!$("pkset").checked)wlDrop()};
-$("pkidle").value=String(pkIdle());$("pkidle").onchange=()=>sv0("cy_pkidle",+$("pkidle").value);
+$("pkset").checked=pkOn();$("pkset").onchange=()=>{sv("cy_pocket",$("pkset").checked);if(!$("pkset").checked)wlDrop()};
+$("pkidle").value=String(pkIdle());$("pkidle").onchange=()=>sv("cy_pkidle",+$("pkidle").value);
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
 const APPVER="2026-12-23a";$("appver").textContent="Caddie 9.9 · version "+APPVER;

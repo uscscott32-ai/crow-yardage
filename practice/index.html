@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-title" content="Chasing 9.9">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<link rel="icon" href="icon-192.png?v=2">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<link rel="icon" href="icon-192.png?v=3">
 <title>Chasing 9.9</title>
 <style>
 :root{--bg:#0d1f17;--card:#143024;--ink:#eef3ee;--mute:#a9bcb0;--y:#f2c230;--line:#24483a;--bad:#e2725b;--good:#6cc08b}
@@ -205,7 +205,7 @@ details.sec .inner{padding-bottom:14px}details.sec .card{background:var(--fill)}
     <div class="sub">Rounds load from your private data repo. Paste a GitHub key that can read and write only that repo. It stays on this phone.</div>
     <label for="stRepo">Data repo</label><input id="stRepo" placeholder="uscscott32-ai/crow-practice-data">
     <label for="stTok">GitHub key</label><input id="stTok" type="password" placeholder="github_pat_...">
-    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="b y" id="stSave">Save and load</button><button class="b" id="stFile">Load a scraper file instead</button></div>
+    <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="b y" id="stSave">Save and load</button><button class="b" id="stCopy">Copy key</button><button class="b" id="stFile">Load a scraper file instead</button></div>
     <input type="file" id="fileIn" accept=".json,application/json" class="hidden">
     <div class="msg" id="stMsg"></div>
   </div>
@@ -451,6 +451,7 @@ $('stRepo').value = cfg().repo; $('stTok').value = cfg().tok;
 $('stN').value = String(LS.get('n', 10)); $('stMin').value = LS.get('min', 150);
 $('stN').addEventListener('change', () => { LS.set('n', +$('stN').value); render(); });
 $('stMin').addEventListener('change', () => { LS.set('min', +$('stMin').value || 150); render(); });
+$('stCopy').addEventListener('click', async () => { const k = $('stTok').value.trim(); let m = 'No key saved here.'; if (k) try { await navigator.clipboard.writeText(k); m = 'Key copied.'; } catch (e) { m = 'Could not copy the key.'; } $('stMsg').textContent = m; });
 $('stSave').addEventListener('click', () => { LS.set('repo', $('stRepo').value.trim() || 'uscscott32-ai/crow-practice-data'); LS.set('tok', $('stTok').value.trim()); $('stMsg').textContent = 'Loading...'; pull(); if (window.BodyApp) BodyApp.pull(); });
 if (!cfg().tok) show('setup');
 $('stFile').addEventListener('click', () => $('fileIn').click());
