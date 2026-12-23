@@ -1,6 +1,6 @@
-# Caddie 9.9 and Grind 9.9
+# Caddie 9.9 and Chasing 9.9
 
-**Caddie 9.9** (root): yardage app for Crow Canyon. **Grind 9.9** (`/practice/`): strokes-gained practice app.
+**Caddie 9.9** (root): yardage app for Crow Canyon. **Chasing 9.9** (`/practice/`): strokes-gained practice app (called Grind 9.9 until Dec 23, 2026).
 
 ## Caddie 9.9
 
@@ -16,7 +16,7 @@ Weather: Open-Meteo. Course data: OpenStreetMap (ODbL). Elevation: USGS 3DEP.
 - Putt read uses `greens.js`: all 18 green surfaces pre-loaded from USGS 3DEP elevation (EPQS) on a 1.5 m grid, so a read takes well under a second and works with no signal. Off the stored greens it falls back to the live USGS service.
 
 
-## Grind 9.9: Today (body and training tracking)
+## Chasing 9.9: Today (body and training tracking)
 
 `practice/body.js`. Opens on **Today**: elbow and shoulder numbers (0 to 10), hours slept, the day's plan from Golf Body Program v2 (tick each session), the daily lines (PT exercises, 8-minute mobility, shake by 3 pm, 35 g protein at dinner, meals logged) and the week's score against the training-log targets. Warnings for an elbow or shoulder at 5+ and two worsening mornings.
 
