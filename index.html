@@ -236,7 +236,29 @@ body::before,.hm::before,#pr::before{content:"";position:absolute;left:0;right:0
 .hmhd,.hm.sub .hmhd{padding-bottom:26px}.hm.sub .tt{padding-top:0}#pr>.row:first-child{margin-bottom:22px}
 .tabbar{border-top:2px solid var(--car)}
 .hmhd h1{white-space:nowrap;font-size:30px}.hmhd h1 span{font-size:15px;margin-left:4px}.hmhd .fo{color:#fff;font-size:14px;font-weight:700;white-space:nowrap}.hm.sub .hmhd .fo{color:var(--y);font-size:17px}
+/* ===== Celebration: par, birdie, eagle. Shows once when a score is first entered, clears itself or on a tap ===== */
+#cheer{position:fixed;inset:0;z-index:60;display:none;overflow:hidden;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);background:var(--car);color:#fff;-webkit-tap-highlight-color:transparent}
+#cheer.on{display:flex;animation:chIn .16s ease-out}#cheer.out{opacity:0;transition:opacity .2s}
+#cheer .chh{position:relative;width:230px;height:130px;font-size:100px;line-height:130px}#cheer .chh span{position:absolute;top:0;left:50%;width:120px;margin-left:-60px}
+#cheer .l{animation:chL .5s cubic-bezier(.5,0,.6,1) both}#cheer .r{animation:chR .5s cubic-bezier(.5,0,.6,1) both}
+#cheer .chr{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px;border-radius:50%;border:8px solid var(--y);opacity:0;animation:chRing .6s .32s ease-out}
+#cheer .cht{font-size:58px;font-weight:800;line-height:1.02;letter-spacing:-1px;text-wrap:balance;color:var(--y);margin-top:18px;animation:chPop .4s .3s cubic-bezier(.2,1.6,.4,1) both}
+#cheer .cht,#cheer .chs,#cheer .chh{position:relative;z-index:1}#cheer .chs{font-size:22px;font-weight:600;margin-top:12px}
+#cheer i{position:absolute;left:50%;top:42%;border-radius:2px;opacity:0;animation:chBit var(--t) .32s cubic-bezier(.15,.6,.5,1) forwards}
+#cheer.k2,#cheer.k3{background:var(--y);color:#3a0000}#cheer.k2 .cht,#cheer.k3 .cht{color:var(--car);font-size:72px}#cheer.k2 .chr,#cheer.k3 .chr{border-color:var(--car)}#cheer.k2 .chh,#cheer.k3 .chh{font-size:116px}
+#cheer.k3 .cht{font-size:80px}#cheer.k3{animation:chIn .16s ease-out,chFl .9s .3s 2}
+/* after a double or worse: quiet, no hands, no confetti */
+#cheer.k0{background:#141416}#cheer.k0 .cht{font-size:46px;color:#fff;margin:0;animation:none}
+#cheer.k4 .cht{color:var(--y)}
+@keyframes chIn{from{opacity:0}}@keyframes chPop{from{transform:scale(.3);opacity:0}}
+@keyframes chL{0%{transform:translateX(-190px) rotate(-35deg)}65%{transform:translateX(-.24em) rotate(12deg)}100%{transform:translateX(-.46em) rotate(-8deg)}}
+@keyframes chR{0%{transform:translateX(190px) rotate(35deg) scaleX(-1)}65%{transform:translateX(.24em) rotate(-12deg) scaleX(-1)}100%{transform:translateX(.46em) rotate(8deg) scaleX(-1)}}
+@keyframes chRing{0%{transform:scale(.3);opacity:1}100%{transform:scale(2.6);opacity:0}}
+@keyframes chBit{0%{transform:none;opacity:1}75%{opacity:1}100%{transform:translate(var(--x),var(--y1)) rotate(var(--a));opacity:0}}
+@keyframes chFl{50%{background:#fff}}
+@media (prefers-reduced-motion:reduce){#cheer,#cheer *{animation:none!important}#cheer .l{transform:translateX(-.46em)}#cheer .r{transform:translateX(.46em) scaleX(-1)}#cheer i{display:none}}
 </style></head><body>
+<div id="cheer" role="status"></div>
 <div id="pocket" aria-live="off"><div class="pkin"><div class="pkh" id="pkh"></div><div class="pkm" id="pkm"></div><div class="pkfb"><div><small>Front</small><span id="pkf"></span></div><div><small>Back</small><span id="pkb"></span></div></div><div class="pkc" id="pkc"></div><div class="pkt">Tap anywhere for the full screen</div></div></div>
 <div class="top">
  <button id="homeb" class="ic" aria-label="Home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
@@ -295,6 +317,7 @@ body::before,.hm::before,#pr::before{content:"";position:absolute;left:0;right:0
 <h3>Tees</h3><p><select class="teesel" style="font-size:16px;padding:6px;border-radius:8px"></select></p>
 <h3>Hole map</h3><p><label class="sw"><input type="checkbox" id="phset"> Aerial photo behind the hole</label><br><span class="gps" id="phnote"></span></p>
 <h3>Reminder line</h3><p><label class="sw"><input type="checkbox" id="qset"> Show "What is this shot asking for?" above the club</label></p>
+<h3>Celebrations</h3><p><label class="sw"><input type="checkbox" id="chset"> High five on a par or better, a quiet line after a double or a good bogey</label></p>
 <h3>Pocket mode</h3><p><label class="sw"><input type="checkbox" id="pkset"> Keep the screen awake on the hole screen, dimmed to the yardages after <select id="pkidle" style="font-size:16px"><option value="15">15 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label><br><span class="gps">Needs iOS 18.4 or later. Turn the phone's brightness down a notch for the round; the side button still locks it.</span></p>
 <h3>Strokes gained data key</h3>
 <p class="gps">The same GitHub key you pasted into Chasing 9.9. Each home-screen app keeps its own storage, so paste it here too. It reads your Shot Scope data and backs up your rounds and settings.</p>
@@ -754,7 +777,25 @@ document.querySelectorAll(".spx").forEach(b=>b.onclick=()=>{ended=null;hv=null;$
 $("scb").onclick=()=>{ended=null;padMore=false;hv=null;scH=null;finArm=0;$("fin").textContent="End round";spDraw();$("sp").classList.add("on")};
 $("go").onclick=()=>{if(!pos)gpsStart();setTee(document.querySelector("#spstart .teesel").value);const h0=+$("h0").value;sv("cy_h0",h0);scH=null;rnd={c:$("crs").value,tee,h0,t0:Date.now(),t1:null,s:{},yd:0,last:null};svR();cur=h0;auto=true;$("auto").textContent="Auto hole: on";sv("cy_hole",cur);
  if(pos)onPos({coords:{latitude:pos[0],longitude:pos[1],accuracy:acc}});$("home").classList.remove("on");$("sp").classList.remove("on");draw();scChip()};
-$("pad").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.more){padMore=true;spDraw();return}padMore=false;const h=scH;rnd.s[h]=+b.dataset.n;rnd.ts=Date.now();svR();spDraw();afterScore(h)};
+$("pad").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.more){padMore=true;spDraw();return}padMore=false;const h=scH,first=rnd.s[h]==null;rnd.s[h]=+b.dataset.n;rnd.ts=Date.now();svR();spDraw();afterScore(h);if(first)cheer(h,rnd.s[h])};
+// par or better: a high five over the screen; double or worse: one calm line about what is next. Shows once per hole per round; fixing a score never replays it. The next hole loads underneath.
+const CHEER={0:["Next hole. Fight on!","Shake it off. Fight on!","New hole, new start.","Time to bounce back."],4:["Good bogey."],1:["Let's go!","Fight on!","High five!","That's a par!","Par! Love it!"],2:["Birdie! Let's go!","Birdie! Fight on!","Circle that one!"],3:["Eagle! Fight on!","Eagle! Let's go!"]};
+const GOODBOGEY=[6,9,17,18]; // Scott's plan: bogey is a good score on these
+let chT=0,chAt=0;const chSeen=new Set();
+function cheer(h,sc){const d=sc-PAR[h],id=`${rnd.t0}-${h}`;if((d===1&&!GOODBOGEY.includes(h))||!ld("cy_cheer",true)||chSeen.has(id))return;chSeen.add(id);
+ const o=order(),at=o.indexOf(h),pv=o[at-1],bb=d<=0&&at>0&&rnd.s[pv]>=PAR[pv]+2,k=d>1?0:d===1?4:sc===1||d<=-2?3:d===-1?2:1;
+ // the round may be over after 9, 18 or the last hole played, so no "next hole" there
+ const L=k===0&&(h===9||h===18||at===17)?[CHEER[0][1]]:CHEER[k],n=ld("cy_chn",{}),i=(n[k]||0)%L.length;n[k]=i+1;sv0("cy_chn",n);
+ const line=sc===1?"Hole in one!":d<=-3?"Albatross!":bb&&k<3?(k===2?"Birdie bounce back!":"Bounce back!"):L[i],what=sc===1?"Ace":d<=-3?"Albatross":nm(sc,PAR[h]);
+ const col=k===1?["#FFC72C","#fff"]:["#990000","#fff","#C8102E"],R=Math.random;let bits="";
+ for(let j=0;j<[0,18,44,80][k];j++){const a=R()*6.283,q=120+R()*(k>1?300:170),w=7+R()*8;bits+=`<i style="width:${w}px;height:${w*1.6}px;background:${col[j%col.length]};--x:${Math.cos(a)*q}px;--y1:${Math.sin(a)*q+(k>1?160:60)}px;--a:${R()*900-450}deg;--t:${.8+R()*(k>1?1:.4)}s"></i>`}
+ const c=$("cheer");clearTimeout(chT);c.className="";void c.offsetWidth;
+ c.innerHTML=k===0||k===4?`<div class="cht">${line}</div>`:`${bits}<div class="chh" aria-hidden="true"><b class="chr"></b><span class="l">✋</span><span class="r">✋</span></div><div class="cht">${line}</div><div class="chs">Hole ${h} · ${what}</div>`;
+ c.className=k===4?"on k0 k4":`on k${k}`;chAt=Date.now();chT=setTimeout(cheerOff,[1500,1500,2200,3000,1500][k])}
+function cheerOff(){clearTimeout(chT);const c=$("cheer");c.classList.add("out");chT=setTimeout(()=>{c.className="";c.innerHTML=""},200)}
+// the first quarter second ignores taps, so a double tap on the score does not skip it
+$("cheer").onclick=()=>{if(Date.now()-chAt>250)cheerOff()};
+$("chset").checked=ld("cy_cheer",true);$("chset").onchange=()=>sv("cy_cheer",$("chset").checked);
 // after a score: move to the next hole; at the last hole of the round, or at 18 on a round that started elsewhere, ask
 function afterScore(h){const o=order(),i=o.indexOf(h),n=tally(rnd.s,ALL).n;
  if(i===17||n===18){setTimeout(()=>$("fin").click(),350);return}
@@ -816,7 +857,7 @@ async function sgShow(r){const el=$("hvsg");if(!r.t0&&!r.t1){el.innerHTML="";ret
 $("ghkey").value=ld("cy_ghkey","");$("ghkey").onchange=()=>{sv("cy_ghkey",$("ghkey").value.trim());localStorage.removeItem("cy_slim")};
 $("keycp").onclick=async()=>{const k=$("ghkey").value.trim();let m="No key saved here";if(k)try{await navigator.clipboard.writeText(k);m="Copied"}catch(e){m="Could not copy"}$("keycp").textContent=m;setTimeout(()=>$("keycp").textContent="Copy key",2000)};
 /* ===== Backup: rounds, the round in progress and settings saved to data/caddie.json in the private data repo ===== */
-const CK=["cy_hist","cy_round","cy_del","cy_carries","cy_base","cy_tee","cy_stimp","cy_bmul","cy_gr","cy_showrun","cy_h0","cy_quote","cy_posted","cy_pocket","cy_pkidle","cy_photo"];
+const CK=["cy_hist","cy_round","cy_del","cy_carries","cy_base","cy_tee","cy_stimp","cy_bmul","cy_gr","cy_showrun","cy_h0","cy_quote","cy_posted","cy_pocket","cy_pkidle","cy_photo","cy_cheer"];
 $("qset").checked=ld("cy_quote",true);document.body.classList.toggle("noq",!$("qset").checked);$("qset").onchange=()=>{sv("cy_quote",$("qset").checked);document.body.classList.toggle("noq",!$("qset").checked)};
 let cTimer=0,cDue=0,cBusy=false,cReady=false,cReload=false;
 const cKey=()=>ld("cy_ghkey","")||GLS("tok"),cRepo=()=>GLS("repo")||"uscscott32-ai/crow-practice-data";
@@ -976,7 +1017,7 @@ $("pkset").checked=pkOn();$("pkset").onchange=()=>{sv("cy_pocket",$("pkset").che
 $("pkidle").value=String(pkIdle());$("pkidle").onchange=()=>sv("cy_pkidle",+$("pkidle").value);
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-24f";$("appver").textContent="Caddie 9.9 · version "+APPVER;
+const APPVER="2026-12-24h";$("appver").textContent="Caddie 9.9 · version "+APPVER;
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v));return true}}catch(e){}return false}
 checkVer().then(re=>{if(!re&&gpsW==null)gpsStart();if(!re)setTimeout(phAll,4000)});document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
