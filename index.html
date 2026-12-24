@@ -349,7 +349,7 @@ dialog .grp{background:var(--fill)}
 </div>
 </section>
 
-<script src="features.js?v=2026-12-17d"></script>
+<script src="features.js?v=2026-12-24b"></script>
 <script src="photos.js?v=2026-12-24a"></script>
 <script src="greens.js?v=2026-12-18e"></script>
 <script>
@@ -602,7 +602,7 @@ function frame(hole,me){const g=centroid(hole.green);let t=teePt(hole),zoom=fals
  const unloc=q=>{const vx=q[0]*u[1]+q[1]*u[0],vy=-q[0]*u[0]+q[1]*u[1];return[t[0]+vy/Y/R/rad(1),t[1]+vx/Y/(R*Math.cos(rad(t[0])))/rad(1)]};
  return{loc,unloc,x0,x1,y0,y1}}
 /* Aerial photo under the map: a whole-course photo plus a sharp one for the hole. Saved on the phone (Cache Storage) so it works with no signal; the drawn map shows until a photo is ready. */
-const PH=window.PHOTOS||{},PHC="cy-photos-1",phOn=()=>ld("cy_photo",true),phUrl=n=>"photos/"+n+".jpg";
+const PH=window.PHOTOS||{},PHC="cy-photos-2",phOn=()=>ld("cy_photo",true),phUrl=n=>"photos/"+n+".jpg";
 const phS=[{el:$("mph0"),n:null,ok:null},{el:$("mph1"),n:null,ok:null}];
 async function phBlob(n){let c=null;try{c=await caches.open(PHC);const m=await c.match(phUrl(n));if(m)return m.blob()}catch(e){}
  const r=await fetch(phUrl(n));if(!r.ok)throw new Error("photo "+r.status);if(c)try{await c.put(phUrl(n),r.clone())}catch(e){}return r.blob()}
@@ -615,7 +615,7 @@ function phDraw(F,S){const on=phOn()&&!!PH.course;$("mph").style.display=on?"blo
   const[w,h,tl,tr,bl]=PH[n],a=S(F.loc(tl)),b=S(F.loc(tr)),c=S(F.loc(bl));s.el.style.width=w+"px";s.el.style.height=h+"px";
   s.el.style.transform=`matrix(${(b[0]-a[0])/w},${(b[1]-a[1])/w},${(c[0]-a[0])/h},${(c[1]-a[1])/h},${a[0]},${a[1]})`});
  return phS[0].ok==="course"||phS[1].ok==="h"+cur}
-async function phAll(){if(!phOn()||!window.caches)return;const ns=Object.keys(PH);let k=0;
+async function phAll(){if(window.caches)caches.delete("cy-photos-1").catch(()=>{});if(!phOn()||!window.caches)return;const ns=Object.keys(PH);let k=0;
  for(const n of ns){try{const c=await caches.open(PHC);if(!await c.match(phUrl(n)))await phBlob(n);k++}catch(e){}}
  $("phnote").textContent=k===ns.length?"All 18 holes are saved on this phone, so they work with no signal. Photo: Contra Costa County, Nov 2019.":`${Math.max(0,k-1)} of 18 holes saved on this phone so far. Open the app on Wi-Fi to finish.`}
 $("phset").checked=phOn();$("phset").onchange=()=>{sv("cy_photo",$("phset").checked);mapDraw();phAll()};
@@ -960,7 +960,7 @@ $("pkset").checked=pkOn();$("pkset").onchange=()=>{sv("cy_pocket",$("pkset").che
 $("pkidle").value=String(pkIdle());$("pkidle").onchange=()=>sv("cy_pkidle",+$("pkidle").value);
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-24a";$("appver").textContent="Caddie 9.9 · version "+APPVER;
+const APPVER="2026-12-24b";$("appver").textContent="Caddie 9.9 · version "+APPVER;
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v));return true}}catch(e){}return false}
 checkVer().then(re=>{if(!re&&gpsW==null)gpsStart();if(!re)setTimeout(phAll,4000)});document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
