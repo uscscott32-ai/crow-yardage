@@ -13,6 +13,8 @@ Weather: Open-Meteo. Course data: OpenStreetMap (ODbL). Elevation: USGS 3DEP.
 - Edited: the fairway bunkers on 2 (right, about 260 yds from the back tee) and 10 (right, about 80 yds short of the green) were removed from the course after 2019, so they are painted over with nearby grass in the photos and taken out of `features.js`.
 - Saved on the phone with Cache Storage after the app opens (about 10 MB, once). If photos are replaced, change `PHC` in `index.html` so phones fetch the new ones. Settings > Hole map turns the photo off; the drawn map also shows whenever a photo is not ready.
 
+- Expand on the map hides the club, plan and score button so the map fills the screen under the yardages and the quote; Close brings them back.
+
 ### Scorecard and round notes
 - Opens on a front page (start or resume round, yardages only, settings, scoring average per 18 holes, recent rounds). A running round opens straight to the course.
 - Score screen opens on the first unscored hole in playing order and pops up by itself when you reach the next tee. Pad runs to quadruple bogey (More for higher).
