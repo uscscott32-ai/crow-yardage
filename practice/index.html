@@ -5,10 +5,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chasing 9.9">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#990000">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
-<link rel="icon" href="icon-192.png?v=3">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=4">
+<link rel="icon" href="icon-192.png?v=4">
 <title>Chasing 9.9</title>
 <style>
 :root{--bg:#0d1f17;--card:#143024;--ink:#eef3ee;--mute:#a9bcb0;--y:#f2c230;--line:#24483a;--bad:#e2725b;--good:#6cc08b}
@@ -84,13 +84,13 @@ button.chip{font:inherit;font-size:14px;color:var(--ink)}button.chip.on{border-c
 a.b{display:inline-flex;align-items:center;text-decoration:none;font:inherit;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--y)}
 .restbar{position:sticky;bottom:84px;text-align:right;z-index:5}.restbar button{box-shadow:0 4px 14px rgba(0,0,0,.5)}dialog ol,dialog ul{padding-left:20px}dialog li{margin:4px 0}
 /* ===== Dec 19 redesign: iOS-style dark, gold accent (matches Caddie 9.9) ===== */
-:root{--bg:#000;--card:#1C1C1E;--fill:#2C2C2E;--ink:#fff;--mute:#A1A1A8;--y:#FFD60A;--line:#38383A;--bad:#FF9F0A;--good:#30D158}
+:root{--bg:#000;--card:#1C1C1E;--fill:#2C2C2E;--ink:#fff;--mute:#A1A1A8;--y:#FFC72C;--line:#38383A;--bad:#FF9F0A;--good:#30D158}
 body{font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 96px)}
 h1{font-size:34px;font-weight:700;letter-spacing:-.4px;margin:14px 0 2px}
 h2{font-size:13px;font-weight:400;color:#8E8E93;text-transform:uppercase;letter-spacing:.4px;margin:22px 16px 8px}
 .sub{color:var(--mute);font-size:15px}
 .card{background:var(--card);border-radius:14px;padding:14px 16px;margin:12px 0}
-.top3{outline:0}.top3 .rk{background:rgba(255,214,10,.18);border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-size:15px}
+.top3{outline:0}.top3 .rk{background:rgba(255,199,44,.18);border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-size:15px}
 .leak .rk{color:var(--y)}
 .bar{background:var(--fill);height:8px;border-radius:4px}
 .neg{color:var(--bad)}.pos{color:var(--good)}
@@ -151,6 +151,10 @@ details.sec>summary .ss{margin-left:auto;margin-right:10px;font-size:15px;font-w
 details.sec .inner{padding-bottom:14px}details.sec .card{background:var(--fill)}details.sec .inner>.card:first-child{margin-top:0}
 .prog{width:100%;border-collapse:collapse;font-size:15px}.prog td,.prog th{padding:7px 4px;border-bottom:.5px solid var(--line);text-align:right}.prog td:first-child,.prog th:first-child{text-align:left}.prog th{font-weight:400;color:var(--mute);font-size:13px}
 .rvmsg{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(48,209,88,.14);color:var(--good)}
+/* Dec 23: cardinal #990000 and gold #FFC72C. Cardinal is for the frame only; warnings stay orange (--bad). */
+body::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 56px);background:#990000;border-bottom:3px solid var(--y);z-index:-1}
+.topbar{height:52px;margin-top:0}.brand b{color:#fff}.gear{background:rgba(0,0,0,.28);color:#fff}
+.rl .cap,.card>.cap{color:var(--y)}.tabs{border-top:2px solid #990000}
 </style></head>
 <body>
 <div class="topbar"><div class="brand"><b>Chasing 9.9</b></div><button class="gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
@@ -471,11 +475,11 @@ fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then
 
 render(); pull();
 </script>
-<script src="body.js?v=13"></script>
+<script src="body.js?v=14"></script>
 <script>
 render(); // again, now the week setup from the body log is loaded
 // Auto-update: the home-screen app keeps old files, so reload when version.txt is newer than this page.
-const APPVER = '2026-12-23a';
+const APPVER = '2026-12-24a';
 async function checkVer() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();

@@ -3,8 +3,8 @@
  "short_name": "Chasing 9.9",
  "start_url": "./",
  "display": "standalone",
- "background_color": "#0d1f17",
- "theme_color": "#0b1a13",
+ "background_color": "#000000",
+ "theme_color": "#990000",
  "icons": [
   {
    "src": "icon-192.png",
