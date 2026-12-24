@@ -10,7 +10,10 @@ Weather: Open-Meteo. Course data: OpenStreetMap (ODbL). Elevation: USGS 3DEP.
 
 ### Aerial photo map
 - `photos/` holds one photo per hole (turned so the tee is at the bottom, about 8 in per pixel) and one of the whole course; `photos.js` has their corner coordinates. Source: `Imagery/Aerial_11_18_2019` on gis.sanramon.ca.gov, flown for the Contra Costa County consortium (AES) about Nov 18, 2019, license field "public".
+- Edited: the fairway bunkers on 2 (right, about 260 yds from the back tee) and 10 (left, across the cart path by the houses; it was never in the map data) were removed from the course after 2019, so they are painted over with nearby grass in the photos and taken out of `features.js`.
 - Saved on the phone with Cache Storage after the app opens (about 10 MB, once). If photos are replaced, change `PHC` in `index.html` so phones fetch the new ones. Settings > Hole map turns the photo off; the drawn map also shows whenever a photo is not ready.
+
+- Expand on the map hides the club, plan and score button so the map fills the screen under the yardages and the quote; Close brings them back.
 
 ### Scorecard and round notes
 - Opens on a front page (start or resume round, yardages only, settings, scoring average per 18 holes, recent rounds). A running round opens straight to the course.
