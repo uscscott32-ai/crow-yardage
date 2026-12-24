@@ -153,11 +153,11 @@ details.sec .inner{padding-bottom:14px}details.sec .card{background:var(--fill)}
 .rvmsg{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(48,209,88,.14);color:var(--good)}
 /* Dec 23: cardinal #990000 and gold #FFC72C. Cardinal is for the frame only; warnings stay orange (--bad). */
 body::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 56px);background:#990000;border-bottom:3px solid var(--y);z-index:-1}
-.topbar{height:52px;margin-top:0}.brand b{color:#fff}.gear{background:rgba(0,0,0,.28);color:#fff}
+.topbar{height:52px;margin-top:0}.brand b{color:#fff}.brand .fo{color:var(--y);font-weight:700;white-space:nowrap}.gear{background:rgba(0,0,0,.28);color:#fff}
 .rl .cap,.card>.cap{color:var(--y)}.tabs{border-top:2px solid #990000}
 </style></head>
 <body>
-<div class="topbar"><div class="brand"><b>Chasing 9.9</b></div><button class="gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+<div class="topbar"><div class="brand"><b>Chasing 9.9</b><span class="fo">Fight on! ✌️</span></div><button class="gear" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
 <div id="v-today">
   <div id="bdRoot"></div>
   <div class="sub" id="bdSync" style="margin-top:8px"></div>
@@ -479,7 +479,7 @@ render(); pull();
 <script>
 render(); // again, now the week setup from the body log is loaded
 // Auto-update: the home-screen app keeps old files, so reload when version.txt is newer than this page.
-const APPVER = '2026-12-24a';
+const APPVER = '2026-12-24b';
 async function checkVer() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
