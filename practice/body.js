@@ -492,13 +492,47 @@
   const r1 = v => Math.round(v * 10) / 10;
   const sgn = v => (v > 0 ? '+' : '') + r1(v);
   const byDate = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id;
+  // Trend specs: how big a change counts as real, and which way is better (1 up, -1 down).
+  const BODYT = { w: [2.05, -1, 4], bf: [1, -1, 2], vf: [1, -1, 3], waist: [0.5, -1, 2], mm: [2, 1, 4] };
+  const plain = v => String(Math.round(v * 100) / 100);
+  const pointsOf = (rows, k) => rows.filter(x => x[k] != null).map(x => ({ date: x.date, v: x[k] }));
+  function bodyTrend(k) { const p = pointsOf(bodyRows(), k); return p.length > 1 ? Trends.reading(p, BODYT[k][0], BODYT[k][1]) : null; }
+  function firstTrend(p, isReal) { // lifts, tests and speed: latest against the first
+    const ch = p.length > 1 ? Math.round((p[p.length - 1].v - p[0].v) * 100) / 100 : null;
+    return ch == null ? '' : Trends.arrow(ch, Math.abs(ch) >= isReal, 1) + ` <span class="tra tr0">since ${short(p[0].date)}</span>`;
+  }
+  const ends = (p, u) => { const t = x => plain(x.v) + (u ? ' ' + u : ''); return p.length > 1 ? [['First, ' + short(p[0].date), t(p[0])], ['Latest, ' + short(p[p.length - 1].date), t(p[p.length - 1])]] : [['First, ' + short(p[0].date), t(p[0])]]; };
+  const single = (name, p, unit, min, isReal, note) => ({ name, pts: p, unit, byDate: true, min, f: plain, head: firstTrend(p, isReal), note, rows: ends(p, unit) });
+  function openTrend(key) {
+    const [kind, id] = key.split(':');
+    if (kind === 'body') {
+      const tabs = BODYF.map(([k, n, u]) => {
+        const p = pointsOf(bodyRows(), k); if (!p.length) return null;
+        const t = bodyTrend(k);
+        return { k, name: { bf: 'Fat', vf: 'Visceral', mm: 'Muscle' }[k] || n, pts: p, unit: u, byDate: true, min: BODYT[k][2], f: plain, rows: ends(p, u),
+          head: t ? Trends.arrow(t.change, t.real, t.good) + ` <span class="tra tr0">since ${short(t.since)}</span>` : '',
+          note: 'Each dot is one weigh-in.' + (t && t.change && !t.real ? ' Grey arrow: normal week-to-week swing, too close to call.' : '') };
+      }).filter(Boolean);
+      const cur = tabs.find(t => t.k === id);
+      if (cur) Trends.open({ title: 'Body', tabs, on: cur.name });
+    } else if (kind === 'speed') {
+      const tabs = CLUBS.map(c => { const p = pointsOf(B.speed.filter(x => x.club === c && !x.del).sort(byDate), 'cs'); return p.length ? single(c, p, 'mph', 6, 3, 'Each dot is one entry. A change counts as real at 3 mph.') : null; }).filter(Boolean);
+      if (tabs.length) Trends.open({ title: 'Club speed', tabs, on: id });
+    } else if (kind === 'lift') {
+      const p = pointsOf(B.lifts.filter(l => l.ex === id && !l.del).sort(byDate), 'w');
+      if (p.length) Trends.open({ title: EX[id].name.split(/[,(]/)[0], tabs: [single('Weight', p, 'lb', 10, 0, 'Each dot is one session\'s weight.')] });
+    } else if (kind === 'test') {
+      const t = TESTS.find(x => x.id === id), p = pointsOf(B.tests.filter(x => x.test === id && !x.del).sort(byDate), 'value');
+      if (p.length) Trends.open({ title: t.name.split(',')[0], tabs: [single('Result', p, t.unit, t.real(p[0].v) * 2, t.real(p[0].v), 'Each dot is one test. A change counts as real at ' + t.realTxt + '.')] });
+    }
+  }
   function testsTable() {
     return `<table class="prog"><tr><th>Test</th><th>First</th><th>Latest</th><th>Change</th><th>Real</th></tr>` + TESTS.map(t => {
       const all = B.tests.filter(x => x.test === t.id && !x.del).sort(byDate);
       const f = all[0], l = all[all.length - 1];
       const ch = f && l && l !== f ? l.value - f.value : null;
       const real = ch != null && ch >= t.real(f.value);
-      return `<tr><td>${esc(t.name)}</td><td>${f ? f.value : '·'}</td><td>${l && l !== f ? l.value : '·'}</td><td class="${real ? 'pos' : ''}">${ch == null ? '·' : sgn(ch)}</td><td class="sub">${esc(t.realTxt)}</td></tr>`;
+      return `<tr${f ? ` data-tr="test:${t.id}"` : ''}><td>${esc(t.name)}</td><td>${f ? f.value : '·'}</td><td>${l && l !== f ? l.value : '·'}</td><td class="${real ? 'pos' : ''}">${ch == null ? '·' : sgn(ch)}</td><td class="sub">${esc(t.realTxt)}</td></tr>`;
     }).join('') + `</table>`;
   }
   function liftsTable() {
@@ -506,7 +540,7 @@
       const all = B.lifts.filter(l => l.ex === id && !l.del && l.w != null).sort(byDate);
       if (!all.length) return '';
       const f = all[0], best = all.reduce((a, b) => (b.w > a.w ? b : a), f), l = all[all.length - 1];
-      return `<tr><td>${esc(EX[id].name.split(/[,(]/)[0])}</td><td>${f.w}</td><td>${l.w}</td><td>${best.w}</td><td class="${best.w > f.w ? 'pos' : ''}">${best.w > f.w ? sgn(best.w - f.w) : '·'}</td></tr>`;
+      return `<tr data-tr="lift:${id}"><td>${esc(EX[id].name.split(/[,(]/)[0])}</td><td>${f.w}</td><td>${l.w}</td><td>${best.w}</td><td class="${best.w > f.w ? 'pos' : ''}">${best.w > f.w ? sgn(best.w - f.w) : '·'}</td></tr>`;
     }).join('');
     return rows ? `<table class="prog"><tr><th>Lift (lb)</th><th>First</th><th>Latest</th><th>Best</th><th>Gain</th></tr>${rows}</table>` : '<div class="sub">No weights logged yet. They fill in from Strength A and B.</div>';
   }
@@ -525,10 +559,12 @@
     const sp = speedSum(), dr = sp[0], br = bodyRows();
     // KPI tiles
     const kS = $('kpiS'), kB = $('kpiB');
-    if (kS) kS.innerHTML = dr.n ? `<div class="kl">Driver speed</div><div class="kv">${dr.best}</div><div class="ks">best mph · latest ${dr.last}</div>` : `<div class="kl">Driver speed</div><div class="kv">·</div><div class="ks">log on the Speed screen</div>`;
-    const lw = [...br].reverse().find(x => x.w != null), fw = br.find(x => x.w != null);
-    const lwa = [...br].reverse().find(x => x.waist != null), fwa = br.find(x => x.waist != null);
-    if (kB) kB.innerHTML = lw ? `<div class="kl">Weight</div><div class="kv">${lw.w}</div><div class="ks">${fw !== lw ? sgn(lw.w - fw.w) + ' lb' : 'lb'}${lwa ? ' · waist ' + lwa.waist + (fwa !== lwa ? ' (' + sgn(lwa.waist - fwa.waist) + ')' : '') : ''}</div>` : `<div class="kl">Weight</div><div class="kv">·</div><div class="ks">log in Body below</div>`;
+    if (kS) kS.innerHTML = dr.n ? `<div class="kl">Driver speed</div><div class="kv">${dr.best}${dr.n > 1 ? ' ' + Trends.arrow(dr.last - dr.first, Math.abs(dr.last - dr.first) >= 3, 1) : ''}</div><div class="ks">best mph · latest ${dr.last}${dr.n > 1 ? '<br>arrow: latest vs first' : ''}</div>` : `<div class="kl">Driver speed</div><div class="kv">·</div><div class="ks">log on the Speed screen</div>`;
+    const lw = [...br].reverse().find(x => x.w != null), lwa = [...br].reverse().find(x => x.waist != null);
+    const tw = bodyTrend('w'), ta = bodyTrend('waist'), ark = t => t ? ' ' + Trends.arrow(t.change, t.real, t.good) : '';
+    const since = !tw ? '' : ta && ta.since !== tw.since ? `<br>lb since ${short(tw.since)}, waist ${short(ta.since)}` : `<br>since ${short(tw.since)}`;
+    if (kB) kB.innerHTML = lw ? `<div class="kl">Weight</div><div class="kv">${lw.w}${ark(tw)}</div><div class="ks">${lwa ? 'waist ' + lwa.waist + ark(ta) : 'lb'}${since}</div>` : `<div class="kl">Weight</div><div class="kv">·</div><div class="ks">log in Body below</div>`;
+    [[kS, dr.n && 'speed:Driver'], [kB, lw && 'body:w']].forEach(([el, k]) => { if (!el) return; if (k) { el.dataset.tr = k; el.setAttribute('role', 'button'); } else { delete el.dataset.tr; el.removeAttribute('role'); } });
     let h = `<details class="sec"><summary>Strength<span class="ss">Next test: ${esc(nx ? short(nx[0]) : 'monthly')}</span></summary><div class="inner">
       <div class="sub" style="margin-bottom:8px"><b style="color:var(--ink)">Workout logs</b> are what you lift each session; they set next week's weights. <b style="color:var(--ink)">Tests</b> are a fixed check every 4 weeks (next: ${esc(nx ? nx[1] : 'monthly')}) that shows whether the program is working. A change only counts once it beats "Real".</div>
       <div class="card">${liftsTable()}</div>
@@ -537,14 +573,14 @@
       <label for="tsV">Result</label><input id="tsV" type="number" inputmode="decimal" step="any"><label for="tsD">Date</label><input id="tsD" type="date" value="${today()}">
       <div style="margin-top:10px"><button class="b y" id="tsSave">Save</button></div><div class="msg" id="tsMsg"></div></div></div></details>`;
     h += `<details class="sec"><summary>Speed<span class="ss">${dr.n ? 'Driver best ' + dr.best : B.speedOk ? 'Cleared' : 'Locked'}</span></summary><div class="inner">
-      <table class="prog"><tr><th>Club speed (mph)</th><th>First</th><th>Latest</th><th>Best</th><th>Change</th></tr>${sp.map(x => x.n ? `<tr><td>${x.c}</td><td>${x.first}</td><td>${x.last}</td><td>${x.best}</td><td class="${x.last - x.first >= 3 ? 'pos' : ''}">${x.n > 1 ? sgn(x.last - x.first) : '·'}</td></tr>` : `<tr><td>${x.c}</td><td colspan="4" class="sub">Nothing logged yet</td></tr>`).join('')}</table>
+      <table class="prog"><tr><th>Club speed (mph)</th><th>First</th><th>Latest</th><th>Best</th><th>Change</th></tr>${sp.map(x => x.n ? `<tr data-tr="speed:${x.c}"><td>${x.c}</td><td>${x.first}</td><td>${x.last}</td><td>${x.best}</td><td class="${x.last - x.first >= 3 ? 'pos' : ''}">${x.n > 1 ? sgn(x.last - x.first) : '·'}</td></tr>` : `<tr><td>${x.c}</td><td colspan="4" class="sub">Nothing logged yet</td></tr>`).join('')}</table>
       <div class="sub" style="margin-top:6px">Counts as real at +3 mph. The speed block is ${B.speedOk ? 'cleared by the PT' : 'locked until the PT clears it'}.</div>
       <div style="margin-top:10px"><button class="b y" data-gospeed="1">Speed program and logging ›</button></div></div></details>`;
     h += `<details class="sec"><summary>Body<span class="ss">${lw ? esc(short(lw.date)) : 'Weekly weigh-in'}</span></summary><div class="inner">
       ${br.length ? `<table class="prog"><tr><th></th><th>First</th><th>Latest</th><th>Change</th></tr>${BODYF.map(([k, n, u]) => {
         const a = br.filter(x => x[k] != null); if (!a.length) return '';
         const f = a[0], l = a[a.length - 1];
-        return `<tr><td>${n}${u ? ' <span class="sub">' + u + '</span>' : ''}</td><td>${f[k]}</td><td>${l !== f ? l[k] : '·'}</td><td>${l !== f ? sgn(l[k] - f[k]) : '·'}</td></tr>`;
+        return `<tr data-tr="body:${k}"><td>${n}${u ? ' <span class="sub">' + u + '</span>' : ''}</td><td>${f[k]}</td><td>${l !== f ? l[k] : '·'}</td><td>${l !== f ? sgn(l[k] - f[k]) : '·'}</td></tr>`;
       }).join('')}</table>
       <div class="sub" style="margin-top:6px">${br.length} weigh-ins, ${esc(short(br[0].date))} to ${esc(short(br[br.length - 1].date))}. Weight up with the waist flat or down reads as water, not fat.</div>` : '<div class="sub">Nothing logged yet. Sunday weigh-in: the Arboleaf numbers and a tape-measure waist.</div>'}
       <div class="card"><b>Log a weigh-in</b><div class="sub">From the Arboleaf scale, Sunday morning. Leave any blank.</div>
@@ -587,6 +623,7 @@
     });
   }
 
+  document.addEventListener('click', ev => { const t = ev.target.closest('#v-leaks [data-tr]'); if (t) openTrend(t.dataset.tr); });
   document.addEventListener('click', ev => {
     const root = $('bdRoot'), pg = $('pgRoot');
     if (!(root && root.contains(ev.target)) && !(pg && pg.contains(ev.target))) return;

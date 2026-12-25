@@ -31,6 +31,8 @@ Weather: Open-Meteo. Course data: OpenStreetMap (ODbL). Elevation: USGS 3DEP.
 - **Tests**: leg press and split squat weight for 8, wall jump, side plank each side; first, latest, change, and the "counts as real" threshold.
 - **Speed**: club speed, ball speed and carry for driver and 7-iron; speed block shown as locked until the PT clears it.
 
+- **Trends** (`practice/trends.js`): on Progress, an arrow and a small line per strokes-gained area (last 10 rounds vs the 10 before; grey when the 80% range includes zero), arrows on weight and waist, and a history chart when a number is tapped.
+
 Data: `data/body.json` in the private data repo (same key as the game log), merged by day and by entry, so the Room can read it for the Sunday review. Saved on the phone first.
 - Backup: rounds, the round in progress and settings save to `data/caddie.json` in the private crow-practice-data repo (key in Settings), and restore on a fresh install.
 - Hole plan strip on each hole (locked plans from Playbook v2, Instructions v4.3 and the Dec decisions; hole 4 has none yet) and yards to reach and carry water and fairway bunkers in play ahead of you (from the tee spot when GPS is off the hole).
