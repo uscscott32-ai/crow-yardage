@@ -151,6 +151,18 @@ details.sec>summary .ss{margin-left:auto;margin-right:10px;font-size:15px;font-w
 details.sec .inner{padding-bottom:14px}details.sec .card{background:var(--fill)}details.sec .inner>.card:first-child{margin-top:0}
 .prog{width:100%;border-collapse:collapse;font-size:15px}.prog td,.prog th{padding:7px 4px;border-bottom:.5px solid var(--line);text-align:right}.prog td:first-child,.prog th:first-child{text-align:left}.prog th{font-weight:400;color:var(--mute);font-size:13px}
 .rvmsg{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(48,209,88,.14);color:var(--good)}
+/* Dec 24: trends */
+.trg,.trl{width:100%;border:0;background:none;color:var(--ink);font:inherit;padding:0;text-align:left;align-items:center}
+.trg{display:flex;justify-content:space-between;margin-bottom:8px}.trt{display:flex;flex-direction:column;align-items:flex-end;font-size:26px;font-weight:700;line-height:1.15}.trt .tra{font-size:15px}
+.trl{display:grid;grid-template-columns:92px minmax(0,1fr) 58px 62px;min-height:44px;border-top:.5px solid var(--line);font-size:16px}.trl>span:nth-child(n+3){text-align:right}.trl>.neg:nth-child(3),.trl>.pos:nth-child(3){font-weight:700;font-size:18px}
+.tra{font-size:14px;font-weight:600;white-space:nowrap}.tr0{color:var(--mute)}
+.kpi>[data-tr],.prog tr[data-tr]{cursor:pointer}.prog tr[data-tr] td:first-child{color:var(--y)}
+#trd{position:fixed;inset:auto 0 0 0;margin:0 auto;width:100%;max-width:520px;max-height:92vh;border-radius:20px 20px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 20px)}
+.trh{display:flex;justify-content:space-between;align-items:center;font-size:22px}.trh .lnk{margin:0;font-size:17px;font-weight:600}
+.trs{display:flex;background:var(--fill);border-radius:10px;padding:2px;margin:8px 0 14px}.trs button{flex:1 1 auto;border:0;background:none;color:#D1D1D6;font:inherit;font-size:13px;min-height:36px;padding:0 4px;border-radius:8px;white-space:nowrap}.trs .on{background:#636366;color:#fff;font-weight:600}
+.trv{font-size:30px;font-weight:700}.trv .tra{font-size:17px}.trp{color:var(--mute);font-size:15px;min-height:22px}.trp b{color:var(--ink)}
+.trc{display:block;width:100%;touch-action:pan-y;font-size:12px}.trc text{fill:var(--mute)}
+.trr{display:flex;justify-content:space-between;padding:10px 0;border-top:.5px solid var(--line);font-size:16px}
 /* Dec 23: cardinal #990000 and gold #FFC72C. Cardinal is for the frame only; warnings stay orange (--bad). */
 body::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 56px);background:#990000;border-bottom:3px solid var(--y);z-index:-1}
 .topbar{height:52px;margin-top:0}.brand b{color:#fff}.brand .fo{color:var(--y);font-weight:700;white-space:nowrap}.gear{background:rgba(0,0,0,.28);color:#fff}
@@ -225,6 +237,7 @@ body::before{content:"";position:absolute;left:0;right:0;top:0;height:calc(env(s
 
 <script src="engine.js?v=6"></script>
 <script src="drills.js?v=7"></script>
+<script src="trends.js?v=1"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -318,11 +331,11 @@ function render() {
   RANK = CrowEngine.rank(DATA, { n: +LS.get('n', 10) });
   const rs = RANK.rounds, holes = rs.reduce((a, r) => a + r.holes, 0);
   $('leakSub').textContent = `Strokes lost per 18 holes against a 10-handicap. Last ${rs.length} rounds (${holes} holes), ${rs[rs.length - 1].date} to ${rs[0].date}; the newest 5 count double.`;
-  const at = RANK.areaTotals;
-  $('kpiG').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="sub cap">Golf · strokes gained</span><span class="${RANK.total < 0 ? 'neg' : 'pos'}" style="font-weight:700;font-size:26px">${fmt(RANK.total)}</span></div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px;margin-top:8px">` +
-    ['Tee', 'Approach', 'Short game', 'Putting'].map(a => `<div><div class="sub" style="font-size:13px">${a}</div><div class="${at[a] < 0 ? 'neg' : 'pos'}" style="font-weight:700;font-size:18px">${fmt(at[a])}</div></div>`).join('') +
-    `</div><div class="sub" style="text-align:center;margin-top:6px;font-size:13px">Per 18 holes vs a 10-handicap, last ${rs.length} rounds</div>`;
+  const at = RANK.areaTotals, N = rs.length, tr = Trends.golf(DATA, N), sgv = v => `<span class="${v < 0 ? 'neg' : 'pos'}">${fmt(v)}</span>`;
+  $('kpiG').innerHTML = `<button class="trg" data-area="Total"><span class="sub cap">Golf · strokes gained</span><span class="trt">${sgv(RANK.total)}${Trends.golfArrow(tr.Total)}</span></button>` +
+    ['Tee', 'Approach', 'Short game', 'Putting'].map(a => `<button class="trl" data-area="${a}"><span>${a}</span>${Trends.spark(tr[a].hist)}${sgv(at[a])}${Trends.golfArrow(tr[a]) || '<span></span>'}</button>`).join('') +
+    `<div class="sub" style="text-align:center;margin-top:8px;font-size:13px;line-height:1.35">Per 18 vs a 10-handicap, last ${N} rounds.<br>${tr.Total.change == null ? `Arrows need ${2 * N} saved rounds; you have ${DATA.rounds.length}.` : `Arrow: vs the ${N} before. Grey: too close to call.`}</div>`;
+  $('kpiG').querySelectorAll('[data-area]').forEach(b => b.addEventListener('click', () => Trends.openGolf(tr, b.dataset.area, N)));
   $('golfSs').textContent = 'No. 1: ' + (RANK.leaks[0] ? RANK.leaks[0].name.split(' (')[0] : '');
   const span = Math.max(1.5, ...RANK.leaks.map(l => Math.max(Math.abs(l.lo ?? 0), Math.abs(l.hi ?? 0), Math.abs(l.cost))));
   const X = v => 50 + v / span * 50;
@@ -475,11 +488,11 @@ fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then
 
 render(); pull();
 </script>
-<script src="body.js?v=14"></script>
+<script src="body.js?v=15"></script>
 <script>
 render(); // again, now the week setup from the body log is loaded
 // Auto-update: the home-screen app keeps old files, so reload when version.txt is newer than this page.
-const APPVER = '2026-12-24b';
+const APPVER = '2026-12-24c';
 async function checkVer() {
   try {
     const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim();
