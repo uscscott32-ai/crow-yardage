@@ -36,3 +36,13 @@ Weather: Open-Meteo. Course data: OpenStreetMap (ODbL). Elevation: USGS 3DEP.
 Data: `data/body.json` in the private data repo (same key as the game log), merged by day and by entry, so the Room can read it for the Sunday review. Saved on the phone first.
 - Backup: rounds, the round in progress and settings save to `data/caddie.json` in the private crow-practice-data repo (key in Settings), and restore on a fresh install.
 - Hole plan strip on each hole (locked plans from Playbook v2, Instructions v4.3 and the Dec decisions; hole 4 has none yet) and yards to reach and carry water and fairway bunkers in play ahead of you (from the tee spot when GPS is off the hole).
+
+## Side Action (golf games)
+
+`side-action/`: scores 27 golf games and 8 side bets for 2, 3 or 4 players on one phone. Separate home-screen app.
+
+- `engine.js`: all scoring, handicaps and settling, no screen code. `rules.js`: the rules shown in the app; change both together. `app.js`: screens, storage, backup.
+- Tests: `node side-action/test/engine.test.js`.
+- Player names and balances stay on the phone and in `data/side-action.json` in the private data repo (same key as Caddie 9.9). Never put names in this repo.
+- Release: change the version in `version.txt`, `app.js` (`VER`), `sw.js` (`C` and `V`) and the three script tags in `index.html`. A service worker keeps the app working with no signal.
+- Another course: add it to `COURSES` in `engine.js` (par, hole handicap ranks, tee ratings and slopes).
