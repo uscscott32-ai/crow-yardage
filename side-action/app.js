@@ -1,17 +1,17 @@
 // Side Action screens. Scoring lives in engine.js, rules text in rules.js.
 (function () {
   'use strict';
-  const VER = '2026-12-29a', E = ENGINE, G = E.G, $ = id => document.getElementById(id), app = $('app');
+  const VER = '2026-12-29b', E = ENGINE, G = E.G, $ = id => document.getElementById(id), app = $('app');
   const ld = (k, d) => { try { const v = localStorage.getItem('sa_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const sv = (k, v) => { try { localStorage.setItem('sa_' + k, JSON.stringify(v)); } catch (e) { toast('This phone is out of storage'); } };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   // ---- Saved data ----
-  let roster = ld('roster', []), me = ld('me', null), R = ld('round', null), hist = ld('hist', []), del = ld('del', []), cfg = ld('cfg', {});
+  let roster = ld('roster', []), me = ld('me', null), meOk = ld('meOk', false), R = ld('round', null), hist = ld('hist', []), del = ld('del', []), cfg = ld('cfg', {});
   let V = R && R.on ? { s: 'hole' } : { s: 'home' }, back = [], tmp = {};
   const saveR = () => { if (R) R.u = Date.now(); sv('round', R); mark(); };
-  const saveAll = () => { sv('roster', roster); sv('me', me); sv('hist', hist); sv('del', del); sv('cfg', cfg); mark(true); };
+  const saveAll = () => { sv('roster', roster); sv('me', me); sv('meOk', meOk); sv('hist', hist); sv('del', del); sv('cfg', cfg); mark(true); };
 
   // ---- Game facts used by the screens ----
   const RG = {}; RULES.forEach(s => s.g.forEach(g => { RG[g.k] = g; }));
@@ -99,6 +99,7 @@
       let h = hd(lock ? 'Round' : 'Home', "Who's playing");
       if (!lock) { h += seg([['18', '18 holes'], ['front', 'Front 9'], ['back', 'Back 9']], 'nines', R.nines, 'nines'); if (R.nines === '18') h += seg([[1, 'Start on 1'], [10, 'Start on 10']], 'start', R.start, 'startOn'); }
       if (R.want) h += `<div class="b">${NAME(R.want)} · ${R.wantN} players</div>`;
+      if (!lock && !meOk && roster.length) h += `<div class="c p"><div class="t">Which one is you?</div><div class="m">You will be player 1 in every new round. Not here? Add yourself below, then tap your name.</div><div class="pls" style="margin:10px 0 0">${roster.map(p => `<button class="f" ${A('me', p.id)}>${esc(p.n)}</button>`).join('')}</div></div>`;
       if (R.players.length) h += `<div class="m">Check each index. It starts with the last one used. The top player is first in games that take turns.</div>`;
       R.players.forEach((p, i) => {
         h += `<div class="c p"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">${`<div style="min-width:0"><div class="t">${esc(p.name)}</div><div class="m">Course handicap <span id="ch${i}">${p.ch}</span></div></div>`}<span style="display:flex;gap:6px;flex:none">${lock ? '' : `${i ? `<button class="f" ${A('up', i)} aria-label="Move ${esc(p.name)} up">↑</button>` : ''}<button class="f" style="font-size:15px;color:#d5d5da" ${A('rm', i)}>Remove</button>`}</span></div>
@@ -107,7 +108,7 @@
       });
       if (!lock && R.players.length < 4) {
         if (free.length) h += sec('Add a saved player') + `<div class="pls" style="margin:0">${free.map(p => `<button class="f" ${A('addp', p.id)}>+ ${esc(p.n)}</button>`).join('')}</div>`;
-        h += sec(free.length || R.players.length ? 'Add a new player' : 'Start with yourself') + `<div class="c p" style="display:grid;grid-template-columns:1fr 84px auto;gap:8px"><input id="nn" placeholder="Name" maxlength="12" autocomplete="off" autocapitalize="words"><input id="ni" placeholder="Index" inputmode="decimal" autocomplete="off"><button class="f g" ${A('newp')}>Add</button></div>`;
+        h += sec(free.length || R.players.length ? 'Add a new player' : roster.length ? 'Add a player' : 'Start with yourself') + `<div class="c p" style="display:grid;grid-template-columns:1fr 84px auto;gap:8px"><input id="nn" placeholder="${roster.length ? 'Name' : 'Your name'}" maxlength="12" autocomplete="off" autocapitalize="words"><input id="ni" placeholder="Index" inputmode="decimal" autocomplete="off"><button class="f g" ${A('newp')}>Add</button></div>`;
       }
       const n = R.players.length;
       return h + foot(go(n < 2 ? 'Add at least 2 players' : lock ? 'Change the games' : 'Pick the games', A('togames') + (n < 2 ? ' disabled' : ''), lock ? 's' : '') + (lock ? go('Done', A('toHole')) : ''));
@@ -230,7 +231,7 @@
       if (g.side && ['greenie', 'sandy', 'barkie'].includes(g.k)) b.push(['In the app', 'Tap who earned it. The app only counts it if the score is par or better.']);
       return hd('Back', g.n) + `<div class="m">${g.p} players${sp && sp.note ? '. ' + sp.note : ''}</div>` + b.map(([a, t]) => `<div class="c p"><h4>${a}</h4>${esc(t)}</div>`).join('') + (on ? sec("Today's settings") + `<div class="c p">${sumTxt(on)}${on.net ? '<br><span class="m">' + strokeLine(on) + '</span>' : ''}</div>` : '');
     },
-    roster() { return hd('Home', 'Players') + (roster.length ? `<div class="m">Tap the player who is you, for your season on the front page.</div><div class="c">${roster.map(p => `<div class="l"><button style="display:flex;gap:11px;align-items:center;flex:1;min-height:44px" ${A('me', p.id)}><span class="k ${p.id === me ? 'on' : ''}">${p.id === me ? '✓' : ''}</span>${T(esc(p.n), `Index ${p.i < 0 ? '+' + -p.i : p.i} · ${p.t}`)}</button><span class="r"><button class="f" style="font-size:15px;color:#d5d5da" ${A('delp', p.id)}>${tmp.dp === p.id ? '<span class="o">Sure?</span>' : 'Remove'}</button></span></div>`).join('')}</div>` : '<div class="c p">Players are saved the first time you add them to a round.</div>'); },
+    roster() { return hd('Home', 'Players') + (roster.length ? `<div class="m">Tap the player who is you. You start every round as player 1, and the front page shows your season.</div><div class="c">${roster.map(p => `<div class="l"><button style="display:flex;gap:11px;align-items:center;flex:1;min-height:44px" ${A('me', p.id)}><span class="k ${p.id === me ? 'on' : ''}">${p.id === me ? '✓' : ''}</span>${T(esc(p.n), `Index ${p.i < 0 ? '+' + -p.i : p.i} · ${p.t}`)}</button><span class="r"><button class="f" style="font-size:15px;color:#d5d5da" ${A('delp', p.id)}>${tmp.dp === p.id ? '<span class="o">Sure?</span>' : 'Remove'}</button></span></div>`).join('')}</div>` : '<div class="c p">Players are saved the first time you add them to a round.</div>'); },
     settings() {
       return hd('Home', 'Settings') + sec('Backup') + `<div class="c p"><div class="m" style="margin-bottom:9px">Rounds are saved on this phone. Paste the same data key you use in Caddie 9.9 to back them up too.</div><input id="key" type="password" placeholder="${key() ? 'Key saved' : 'Data key'}" autocomplete="off"><div style="display:flex;gap:8px;margin-top:9px"><button class="f" style="flex:1" ${A('key')}>Save key</button><button class="f" style="flex:1" ${A('sync')}>Back up now</button></div><div class="m" id="sy" style="margin-top:9px">${esc(syncTxt())}</div></div>` + sec('About') + `<div class="c">${L(T('Version'), `<span class="m">${VER}</span>`)}${L(T('Course'), `<span class="m">${esc(E.COURSES.crow.name)}</span>`)}</div>`;
     }
@@ -256,7 +257,7 @@
   // ---- Random game ----
   const pool = (n, nines) => Object.keys(G).filter(k => !G[k].S && E.fits(k, n, nines));
   const rand = n => { const a = new Uint32Array(1), top = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(a); while (a[0] >= top); return a[0] % n; };
-  let seen = [], spin = 0; // games already shown are skipped until every game has come up
+  let spin = 0; // every draw is independent, so a game can come up twice in a row
 
   // ---- Season and debts ----
   function season(y, u = '$') {
@@ -281,6 +282,12 @@
   const hx = () => { const H = R.holes[R.cur] = R.holes[R.cur] || {}; H.x = H.x || {}; return H; };
   const num = t => { const s = String(t).trim().replace(',', '.'), v = parseFloat(s.replace('+', '')); return Number.isFinite(v) && v <= 54 && v >= -10 ? (s[0] === '+' ? -v : v) : null; };
   const syncRoster = p => { let q = roster.find(z => z.id === p.id); if (!q) { q = { id: p.id }; roster.push(q); } q.n = p.name; q.i = p.idx; q.t = p.tee; q.u = Date.now(); delete q.x; if (!me) me = p.id; };
+  const entry = p => ({ id: p.id, name: p.n, idx: p.i, tee: p.t, adj: 0 });
+  function addMe() { // puts you first in a round that has no scores yet
+    if (!R || Object.keys(R.holes).length) return; const at = R.players.findIndex(p => p.id === me), p = roster.find(q => q.id === me);
+    if (at > 0) R.players.unshift(R.players.splice(at, 1)[0]); else if (at < 0 && p && R.players.length < 4) R.players.unshift(entry(p)); else return;
+    recalc(); trim(); saveR();
+  }
   const G1 = () => R.games.find(g => g.k === V.k);
   const setCfg = g => { const c = { ...g }; delete c.k; delete c.sides; delete c.solo; cfg[g.k] = c; sv('cfg', cfg); saveR(); };
   function shareText(r) {
@@ -299,25 +306,26 @@
     nav(s) { nav({ s }); }, rule(k) { nav({ s: 'rule', k }); }, open(id) { nav({ s: 'round', id }); }, toHole() { back = []; nav({ s: 'hole' }, 1); },
     start() {
       R = { id: uid(), course: 'crow', nines: '18', start: 1, players: [], games: [], holes: {}, cur: 1, on: false, t0: Date.now() };
-      const l = hist[0], ids = l ? l.players.map(p => p.id) : me ? [me] : []; // the last group, ready to edit
-      ids.forEach(id => { const p = roster.find(q => q.id === id); if (p) R.players.push({ id, name: p.n, idx: p.i, tee: p.t, adj: 0 }); });
-      recalc(); if (l && l.players.length === R.players.length) R.games = l.games.map(g => ({ ...g, x: undefined })); trim(); saveR(); back = []; nav({ s: 'players' }, 1);
+      R.again = true; if (meOk) addMe(); // you are player 1; the last games come back in togames if the group is the same size
+      recalc(); trim(); saveR(); back = []; nav({ s: 'players' }, 1);
     },
     resume() { back = []; nav({ s: R.on ? 'hole' : 'players' }, 1); },
     drop() { if (!tmp.drop) { tmp.drop = 1; return draw(); } del.push(R.id); R = null; tmp = {}; saveAll(); saveR(); draw(); },
     nines(v) { R.nines = ['18', 'front', 'back'][+v.split('|')[1]]; R.start = R.nines === 'back' ? 10 : 1; recalc(); trim(); saveR(); draw(); },
     startOn(v) { R.start = [1, 10][+v.split('|')[1]]; saveR(); draw(); },
-    addp(id) { const p = roster.find(q => q.id === id); R.players.push({ id, name: p.n, idx: p.i, tee: p.t, adj: 0 }); recalc(); trim(); saveR(); draw(); },
+    addp(id) { if (meOk && id === me) addMe(); else { R.players.push(entry(roster.find(q => q.id === id))); recalc(); trim(); saveR(); } draw(); },
     newp() {
       const n = $('nn').value.trim(), i = num($('ni').value); if (!n) return toast('Type a name'); if (i === null) return toast('Type an index, such as 14.3');
       if (roster.some(p => p.n.toLowerCase() === n.toLowerCase())) return toast(n + ' is already saved');
-      const last = R.players[R.players.length - 1], p = { id: uid(), name: n, idx: i, tee: last ? last.tee : 'White', adj: 0 }; R.players.push(p); syncRoster(p); recalc(); trim(); saveAll(); saveR(); draw();
+      const last = R.players[R.players.length - 1], p = { id: uid(), name: n, idx: i, tee: last ? last.tee : 'White', adj: 0 }; if (!roster.length) { me = p.id; meOk = true; } R.players.push(p); syncRoster(p); recalc(); trim(); saveAll(); saveR(); draw();
     },
     rm(i) { R.players.splice(+i, 1); R.players.forEach(p => { p.adj = 0; }); trim(); saveR(); draw(); },
     up(i) { const p = R.players.splice(+i, 1)[0]; R.players.splice(i - 1, 0, p); saveR(); draw(); },
     adj(v) { const [i, d] = v.split('|').map(Number); R.players[i].adj = (R.players[i].adj || 0) + d; saveR(); draw(); },
     togames() { if (R.players.some(p => p.idx === null)) return toast('Every player needs an index'); R.players.forEach(syncRoster); saveAll();
-      const k = R.want; delete R.want; delete R.wantN;
+      const k = R.want, l = hist[0]; delete R.want; delete R.wantN;
+      if (R.again && !k && !R.games.length && l && l.players.length === R.players.length) R.games = l.games.filter(g => E.fits(g.k, R.players.length, R.nines)).map(g => newGame(g.k));
+      delete R.again;
       if (k && E.fits(k, R.players.length, R.nines)) { R.games = [newGame(k)]; saveR(); back = []; return nav({ s: 'cfg', k }, 1); }
       saveR(); nav({ s: 'games' }); if (k) toast(`${NAME(k)} does not fit this group. Pick another.`);
     },
@@ -325,8 +333,7 @@
     random(v) { nav(v ? { s: 'random', n: R.players.length, setup: 1 } : { s: 'random', n: ld('rn', 4) }); },
     rn(v) { V.n = [2, 3, 4][+v.split('|')[1]]; V.g = null; sv('rn', V.n); draw(); },
     spin() {
-      if (spin) return; const ks = pool(V.n, V.setup ? R.nines : '18'); let left = ks.filter(k => !seen.includes(k)); if (!left.length) { seen = seen.filter(k => !ks.includes(k)); left = ks.filter(k => k !== V.g); }
-      const k = left[rand(left.length)], at = V; seen.push(k); ['rd', 'rl'].forEach(z => { if ($(z)) $(z).style.visibility = 'hidden'; });
+      if (spin) return; const ks = pool(V.n, V.setup ? R.nines : '18'); const k = ks[rand(ks.length)], at = V; ['rd', 'rl'].forEach(z => { if ($(z)) $(z).style.visibility = 'hidden'; });
       const end = () => { clearInterval(spin); spin = 0; if (V !== at) return; V.g = k; draw(); };
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
       let i = 0; $('rt').textContent = 'Picking…'; spin = setInterval(() => { if (V !== at || ++i > 11) return end(); $('rg').textContent = NAME(ks[rand(ks.length)]); }, 90);
@@ -334,7 +341,7 @@
     userand() {
       if (spin) return; const k = V.g;
       if (V.setup) { R.games = R.games.filter(g => G[g.k].S && !(G[k].B && G[g.k].own)); R.games.unshift(newGame(k)); saveR(); back = []; return nav({ s: 'cfg', k }, 1); }
-      const n = V.n; ACT.start(); if (R.players.length > n) { const keep = [...R.players].sort((a, b) => (b.id === me) - (a.id === me)).slice(0, n); R.players = R.players.filter(p => keep.includes(p)); }
+      const n = V.n; ACT.start();
       R.games = []; R.want = k; R.wantN = n; saveR(); draw(true);
     },
     pick(k) {
@@ -379,8 +386,8 @@
     payall(v) { const [f, t] = v.split('|'); hist.forEach(r => r.debts.forEach(d => { if (!d.paid && ((d.f === f && d.t === t) || (d.f === t && d.t === f))) { d.paid = true; r.u = Date.now(); } })); saveAll(); draw(); toast('Marked as paid'); },
     reopen(id) { const r = hist.find(q => q.id === id); hist = hist.filter(q => q.id !== id); R = { ...r, on: true }; delete R.total; delete R.debts; delete R.t1; saveAll(); saveR(); back = []; nav({ s: 'stand' }, 1); },
     delr(id) { if (!tmp.del) { tmp.del = 1; return draw(); } hist = hist.filter(q => q.id !== id); del.push(id); saveAll(); ACT.back(); },
-    me(id) { me = id; saveAll(); draw(); },
-    delp(id) { if (tmp.dp !== id) { tmp.dp = id; return draw(); } if (R && R.players.some(p => p.id === id)) return toast('They are in the current round'); roster = roster.filter(p => p.id !== id); del.push(id); if (me === id) me = null; tmp = {}; saveAll(); draw(); },
+    me(id) { me = id; meOk = true; if (V.s === 'players') addMe(); saveAll(); draw(); },
+    delp(id) { if (tmp.dp !== id) { tmp.dp = id; return draw(); } if (R && R.players.some(p => p.id === id)) return toast('They are in the current round'); roster = roster.filter(p => p.id !== id); del.push(id); if (me === id) { me = null; meOk = false; } tmp = {}; saveAll(); draw(); },
     tset(v) { const [f, i] = v.split('|'); if (f === 'u') tmp.u = ['$', 'pt'][+i]; else { const now = new Date().getFullYear(); tmp.y = [...new Set([now, ...hist.map(r => new Date(r.t0).getFullYear())])].sort((a, b) => b - a)[+i]; } draw(); },
     async share(id) { const t = shareText(id ? hist.find(r => r.id === id) : R); try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); toast('Copied'); } } catch (e) { if (e.name !== 'AbortError') toast('Sharing did not work'); } },
     key() { const k = $('key').value.trim(); if (!k) return toast('Paste the key first'); sv('key', k); toast('Key saved'); ready = false; pull(); draw(); }, sync() { if (!key()) return toast('Paste the key first'); ready ? push() : pull(); }
@@ -405,15 +412,15 @@
   function merge(d) {
     if (!d) return; del = [...new Set([...del, ...(d.del || [])])].slice(-300);
     const mix = (a, b) => { const m = {}; [...a, ...(b || [])].forEach(z => { if (!del.includes(z.id) && (!m[z.id] || (z.u || 0) > (m[z.id].u || 0))) m[z.id] = z; }); return Object.values(m); };
-    const live = R && R.id; hist = mix(hist, d.hist).filter(r => r.id !== live).sort((a, b) => b.t0 - a.t0); roster = mix(roster, d.roster); if (!me || !roster.some(p => p.id === me)) me = d.me || me; cfg = { ...(d.cfg || {}), ...cfg };
+    const live = R && R.id; hist = mix(hist, d.hist).filter(r => r.id !== live).sort((a, b) => b.t0 - a.t0); roster = mix(roster, d.roster); if (!meOk && d.meOk) { me = d.me; meOk = true; } if (!me || !roster.some(p => p.id === me)) me = d.me || me; cfg = { ...(d.cfg || {}), ...cfg };
     if (!R && d.round && !del.includes(d.round.id) && !hist.some(r => r.id === d.round.id) && Date.now() - (d.round.u || 0) < 12 * 36e5) { R = d.round; sv('round', R); }
-    sv('roster', roster); sv('me', me); sv('hist', hist); sv('del', del); sv('cfg', cfg);
+    sv('roster', roster); sv('me', me); sv('meOk', meOk); sv('hist', hist); sv('del', del); sv('cfg', cfg);
   }
   async function push() {
     if (!key() || busy) return; busy = true; clearTimeout(timer); timer = 0;
     try {
       for (let a = 0; a < 3; a++) {
-        const { d, sha } = await get(); merge(d); const u = R && R.u, body = JSON.stringify({ kind: 'side-action', v: 1, saved: new Date().toISOString(), roster, me, hist, del, cfg, round: R }), n = hist.length;
+        const { d, sha } = await get(); merge(d); const u = R && R.u, body = JSON.stringify({ kind: 'side-action', v: 1, saved: new Date().toISOString(), roster, me, meOk, hist, del, cfg, round: R }), n = hist.length;
         const r = await fetch(URL_, { method: 'PUT', headers: HDR(), body: JSON.stringify({ message: 'Side Action backup', content: btoa(unescape(encodeURIComponent(body))), sha: sha || undefined }) });
         if (r.ok) { sv('synced', Date.now()); sv('err', ''); if ((R && R.u) === u && hist.length === n) sv('dirty', false); break; }
         if (r.status !== 409 && r.status !== 422) throw new Error('GitHub ' + r.status);
