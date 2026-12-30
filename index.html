@@ -235,6 +235,12 @@ body::before,.hm::before,#pr::before{content:"";position:absolute;left:0;right:0
 .top .ic,.hmhd .ic{background:rgba(0,0,0,.28)}.top .hti>span,.top .hti b span{color:#FFE3E0}
 .hmhd,.hm.sub .hmhd{padding-bottom:26px}.hm.sub .tt{padding-top:0}#pr>.row:first-child{margin-bottom:22px}
 .tabbar{border-top:2px solid var(--car)}
+#hmst .seg{margin:0 0 10px}#hmst .seg button{min-height:36px;padding:0}
+#hmst button.sttop{display:block;width:100%;background:none;text-align:center;padding:2px 0 12px;color:var(--mute);font-size:15px;font-weight:400}.sttop b{display:block;font-size:64px;line-height:1.05;letter-spacing:-3px;font-weight:700;font-variant-numeric:tabular-nums}
+.stt{display:grid;grid-template-columns:1fr 1fr;gap:10px}#hmst .stt button{border-radius:18px;padding:14px;min-height:104px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;color:#fff}.stt span{font-size:15px;font-weight:600}.stt b{font-size:32px;line-height:1.05;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+#hmst .str{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:8px 16px;background:none;border-radius:0;text-align:left;color:var(--ink);font-size:16px;font-weight:400;border-top:.5px solid var(--line)}.str:first-child{border-top:0!important}.str span{flex:1}.str small{display:block;font-size:13px;color:var(--mute)}.str b{font-variant-numeric:tabular-nums}.str i{font-style:normal;color:#6c6c70;font-size:20px}
+#hmst .ok{color:var(--ok)}#hmst .no{color:var(--org)}#hmst .dm{color:var(--mute)}
+#deep{position:fixed;inset:0;z-index:20;display:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:linear-gradient(var(--car) 50%,#121213 50%)}#deep.on{display:block}#deep iframe{display:block;width:100%;height:100%;border:0;background:#000}
 .hmhd h1{white-space:nowrap;font-size:30px}.hmhd h1 span{font-size:15px;margin-left:4px}.hmhd .fo{color:#fff;font-size:14px;font-weight:700;white-space:nowrap}.hm.sub .hmhd .fo{color:var(--y);font-size:17px}
 /* ===== Celebration: par, birdie, eagle. Shows once when a score is first entered, clears itself or on a tap ===== */
 #cheer{position:fixed;inset:0;z-index:60;display:none;overflow:hidden;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom);background:var(--car);color:#fff;-webkit-tap-highlight-color:transparent}
@@ -303,13 +309,14 @@ body::before,.hm::before,#pr::before{content:"";position:absolute;left:0;right:0
 <div class="grp gl"><div>Doubles or worse<b>2 or fewer</b></div><div>On the green within one extra shot<b>14 of 18</b></div><div>Short-game saves<b>35%</b></div><div>Penalties<b>0</b></div><div>Three-putts<b>1 or fewer</b></div></div>
 </div>
 <div class="tab" data-t="rounds"><h1 class="tt">Rounds</h1><div id="hmhist"></div></div>
-<div class="tab" data-t="stats"><h1 class="tt">Stats</h1><div id="hmsg"></div><div id="hmb5"></div><div id="hmavg"></div><p class="gps" id="hmsync"></p></div>
+<div class="tab" data-t="stats"><h1 class="tt">Stats</h1><div id="hmst"></div><div id="hmsg"></div><div id="hmb5"></div><div id="hmavg"></div><p class="gps" id="hmsync"></p></div>
 <nav class="tabbar">
 <button data-t="play"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V3l11 4.5L6 12"/></svg>Play</button>
 <button data-t="rounds"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Rounds</button>
 <button data-t="stats"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</button>
 </nav>
 </section>
+<div id="deep" role="dialog" aria-modal="true" aria-label="All stats"></div>
 <dialog id="set"><h2 style="margin-top:0">Settings</h2><h3>Your carries</h3>
 <p class="gps">Stock-temperature carries (°F below). Backed up with your data key.</p>
 <table id="ct"></table>
@@ -387,6 +394,8 @@ body::before,.hm::before,#pr::before{content:"";position:absolute;left:0;right:0
 <script src="features.js?v=2026-12-24b"></script>
 <script src="photos.js?v=2026-12-24a"></script>
 <script src="greens.js?v=2026-12-18e"></script>
+<script src="stats/calc.js?v=2026-12-29a"></script>
+<script src="stats/data.js?v=2026-12-29a"></script>
 <script>
 {
 /* ===== Course data (filled from OpenStreetMap + USGS) =====
@@ -961,6 +970,30 @@ async function b5Draw(){const el=$("hmb5");let d;try{d=await slim(false)}catch(e
  el.innerHTML=`<div class="sh"><span>Big 5 · last ${rs.length} rounds, per 18</span><span>${met} of 5 on goal</span></div>
  <div class="b5">${rows.map((r,i)=>`<div><b class="${r[3]?"ok":"no"}">${r[1]}</b><span>${lab[i]}</span><small>goal ${r[2].replace(" ","")}</small></div>`).join("")}</div>
  <div class="gps" style="padding:0 16px">Shot Scope, ${t.h} holes since ${dstr(new Date(rs[rs.length-1].date+"T12:00").getTime())} · saves ${t.sv} of ${t.sc}</div>`}
+/* ===== Stats tab: a simple summary; tapping a number opens stats/ as a layer on top, so a running round, GPS and scores carry on ===== */
+let stN=ld("cy_stn",5),stBy="area",stBag=true,stOk=false;
+const DEEPV="2026-12-29a",esc2=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+async function stDraw(){const el=$("hmst"),Q=S;if(!stOk)el.innerHTML='<p class="gps">Loading your stats…</p>';
+ let d;try{d=await StatData.get()}catch(e){stOk=false;el.innerHTML="";if(e.message!=="nokey")el.innerHTML=`<p class="gps">${StatData.why(e)}</p>`;b5Draw();return}
+ if(!stOk||Q.src!==d){Q.load(d);Q.src=d;stOk=true}try{const i=Q.BENCH.findIndex(b=>b[0]===(localStorage.getItem("st_bm")||"10"));Q.bench(i<0?3:i)}catch(e){}
+ $("hmsg").innerHTML=$("hmb5").innerHTML="";
+ const R=Q.period(stN),P=Q.pick(R),sg=v=>{const t=Math.abs(v).toFixed(2);return(+t===0?"":v>0?"+":"−")+t},c=v=>v>=0?"ok":"no",vs="vs "+Q.BENCH[Q.B][1].replace("Tour","tour").replace("Scratch","scratch");
+ const seg=(l,k,v)=>`<div class="seg">${l.map(([x,t])=>`<button data-k="${k}" data-v="${x}" class="${String(v)===String(x)?"on":""}">${t}</button>`).join("")}</div>`;
+ let o=seg([["area","By area"],["club","By club"]],"by",stBy)+(stBy==="club"?seg([["1","Active bag"],["","Retired"]],"bag",stBag?"1":""):"")+seg([[1,"Last 1"],[5,"Last 5"],[10,"Last 10"],[20,"Last 20"],[0,"All "+Q.R.length]],"n",stN);
+ const row=(t,s,v,go,cl)=>`<button class="str" data-k="go" data-v="${esc2(JSON.stringify(go))}"><span>${esc2(t)}<small>${s}</small></span><b class="${cl||c(v)}">${sg(v)}</b><i>›</i></button>`,ns=n=>n+(n===1?" shot":" shots");
+ if(stBy==="club"){let ret={};try{ret=JSON.parse(localStorage.getItem("st_ret"))||{}}catch(e){}const BO=["Driver","3-wood","2-wood","5-wood","7-wood","9-wood","24° hybrid","5-iron","6-iron","7-iron","8-iron","9-iron","PW"],od=n=>{const i=BO.indexOf(n.split(" (")[0]);return i>=0?i:n==="Putter"?999:100+parseFloat(n)||500};
+  const L=[...new Set(P.map(x=>x.club))].filter(n=>!(ret[n]??!Q.inBag(n))===stBag).sort((a,b)=>od(a)-od(b));
+  o+=`<div class="sh"><span>Strokes gained</span><span>per 18, ${vs}</span></div><div class="grp">${L.map(n=>{const m=Q.sum(P.filter(x=>x.club===n),R);return row(n,ns(m.n),m.per18,{tab:"clubs",view:{v:"res",f:{club:n},t:n}},m.n<8?"dm":"")}).join("")||`<p class="gps" style="padding:0 16px">No ${stBag?"":"retired "}clubs in these rounds.${stN?" Try All.":""}</p>`}</div>`}
+ else{const t=Q.sum(P,R),k=Q.cells(R).filter(x=>x.m.n>=(stN===1?3:8)&&x.m.per18<0).sort((a,b)=>a.m.per18-b.m.per18)[0],b=Q.big5(R),f=18/b.h,pc=b.sc?Math.round(100*b.sv/b.sc):null,tint=v=>Math.abs(v)<.005?"#2c2c2e":`color-mix(in srgb,var(--${v>0?"ok":"org"}) ${Math.round(14+Math.min(1,Math.abs(v)/2)*42)}%,#1c1c1e)`,go=x=>`data-k="go" data-v="${esc2(JSON.stringify(x))}"`;
+  const five=[["Doubles",(b.db*f).toFixed(1),"≤2",b.db*f<=2],["On +1",(b.ow*f).toFixed(1),"14",b.ow*f>=14],["Saves",pc===null?"–":pc+"%","35%",pc===null||pc>=35],["Penalties",(b.pen*f).toFixed(1),"0",b.pen===0],["3-putts",(b.tp*f).toFixed(1),"≤1",b.tp*f<=1]];
+  o+=`<button class="sttop" ${go({})}><b class="${c(t.per18)}">${sg(t.per18)}</b>strokes per 18, ${vs}</button><div class="stt">${Q.AREAS.map(([a,n])=>{const m=Q.sum(P.filter(x=>x.a===a),R);return`<button style="background:${tint(m.per18)}" ${go({view:{v:"area",a}})}><span>${n}</span><b>${sg(m.per18)}</b></button>`}).join("")}</div>
+  ${k?`<div class="sh"><span>Biggest leak</span><span>per 18</span></div><div class="grp">${row(k.name,ns(k.m.n),k.m.per18,{view:{v:"res",f:k.f,t:k.name}})}</div>`:""}
+  <div class="sh"><span>Big 5</span><span>per 18</span></div><div class="b5">${five.map(r=>`<div><b class="${r[3]?"ok":"no"}">${r[1]}</b><span>${r[0]}</span><small>goal ${r[2]}</small></div>`).join("")}</div>`}
+ el.innerHTML=o+`<button class="go" data-k="go" data-v="{}">See all stats</button>`}
+$("hmst").onclick=e=>{const b=e.target.closest("[data-k]");if(!b)return;const{k,v}=b.dataset;if(k==="go")return deepOpen({n:stN,...JSON.parse(v)});if(k==="n")sv0("cy_stn",stN=+v);else if(k==="by")stBy=v;else if(k==="bag"){stBag=!!v;if(!v)stN=0}stDraw()};
+let deepF=null,deepGo=null;
+function deepOpen(g){deepGo={st:"go",...g};if(!deepF){deepF=document.createElement("iframe");deepF.title="All stats";deepF.src="stats/?v="+DEEPV;$("deep").append(deepF)}else deepF.contentWindow.postMessage(deepGo,location.origin);$("deep").classList.add("on")}
+addEventListener("message",e=>{if(!deepF||e.origin!==location.origin||e.source!==deepF.contentWindow||!e.data)return;if(e.data.st==="ready"&&deepGo)deepF.contentWindow.postMessage(deepGo,location.origin);if(e.data.st==="done"){$("deep").classList.remove("on");stDraw()}});
 /* ===== Front page ===== */
 function avgHTML(){const rs=hist.filter(r=>r.s);if(!rs.length)return"";
  const one=r=>{const t=tally(r.s,ALL);return{n:t.n,d:t.sc-t.p}};
@@ -974,7 +1007,7 @@ const CQ=["What is this shot asking for?", "Middle of the green. Every time.", "
 const cqToday=()=>{const d=new Date(),n=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5)+d.getFullYear();return CQ[n%CQ.length]};
 function homeDraw(){syncNote();$("hmq").textContent=cqToday();if(!hEdit)hcpDraw();const t=rnd?tally(rnd.s,ALL):null;
  $("hmround").innerHTML=rnd?`<button class="go" id="hmres">Resume round</button><div class="gps" style="margin-top:6px;text-align:center">${rnd.tee||tee} tees · started ${rnd.t0?tstr(rnd.t0):""} · ${t.n} holes scored · next to score: hole ${nextH()}</div>`:`<button class="go" id="hmgo"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="pointer-events:none"><path d="M7 4.5v15l13-7.5z"/></svg>Start round</button>`;
- $("hmavg").innerHTML=avgHTML();b5Draw();
+ $("hmavg").innerHTML=avgHTML();if(hTab==="stats")stDraw();
  const rrow=([r,i])=>{const t=r.s?tally(r.s,ALL):{sc:r.sc,p:r.p,n:r.n};
   return `<div class="rr" data-i="${i}"><div><b>${r.s?dstr(r.t0||r.t1):r.d}</b><small>${rCrs(r)} · ${rTee(r)} tees</small><small>${t.n} holes</small></div><div class="rs"><b>${t.sc}</b><small>${rel(t.sc-t.p)}</small>${r.s?'<i>›</i>':""}</div></div>`};
  // sort: Date (newest first), Course or Tees (grouped, newest first inside each group); the original index stays on each row
@@ -985,7 +1018,7 @@ function homeDraw(){syncNote();$("hmq").textContent=cqToday();if(!hEdit)hcpDraw(
  $("hmavg").innerHTML||=`<p class="gps">Scoring averages show here once you save rounds.</p>`}
 const TORD=["Black","Blue","White","Red","Red-Gold","Gold"],rCrs=r=>CRS[r.c||"crow"]||"Crow Canyon CC",rTee=r=>r.tee||"Unknown";let hSort=ld("cy_hsort","date");
 let hTab="play";function tabSet(t){hTab=t;$("home").classList.toggle("sub",t!=="play");document.querySelectorAll("#home .tab").forEach(x=>x.style.display=x.dataset.t===t?"block":"none");document.querySelectorAll("#home .tabbar button").forEach(x=>x.classList.toggle("on",x.dataset.t===t))}
-document.querySelector("#home .tabbar").onclick=e=>{const b=e.target.closest("button[data-t]");if(b){tabSet(b.dataset.t);$("home").scrollTop=0}};tabSet("play");
+document.querySelector("#home .tabbar").onclick=e=>{const b=e.target.closest("button[data-t]");if(b){tabSet(b.dataset.t);$("home").scrollTop=0;if(b.dataset.t==="stats")stDraw()}};tabSet("play");
 function goHome(){homeDraw();$("home").classList.add("on")}
 function goCourse(){$("home").classList.remove("on");if(!pos)gpsStart();draw()}
 document.querySelector(".cols").addEventListener("click",e=>{const c=e.target.closest(".c");if(!c)return;e.stopPropagation();PIN=c.dataset.pin;PINH=cur;draw()});
@@ -1017,7 +1050,7 @@ $("pkset").checked=pkOn();$("pkset").onchange=()=>{sv("cy_pocket",$("pkset").che
 $("pkidle").value=String(pkIdle());$("pkidle").onchange=()=>sv("cy_pkidle",+$("pkidle").value);
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-24h";$("appver").textContent="Caddie 9.9 · version "+APPVER;
+const APPVER="2026-12-29a";$("appver").textContent="Caddie 9.9 · version "+APPVER;
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v));return true}}catch(e){}return false}
 checkVer().then(re=>{if(!re&&gpsW==null)gpsStart();if(!re)setTimeout(phAll,4000)});document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
