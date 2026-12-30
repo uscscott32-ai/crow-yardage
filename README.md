@@ -23,6 +23,14 @@ Weather: Open-Meteo. Course data: OpenStreetMap (ODbL). Elevation: USGS 3DEP.
 - Putt read uses `greens.js`: all 18 green surfaces pre-loaded from USGS 3DEP elevation (EPQS) on a 1.5 m grid, so a read takes well under a second and works with no signal. Off the stored greens it falls back to the live USGS service.
 
 
+### Stats section (`stats/`)
+- Caddie's Stats tab is a simple summary (By area / By club, Last 1 to All). Tapping a number opens `stats/` in a full-screen frame over Caddie, not a page change, so a running round, GPS and scores carry on. Done closes it.
+- `calc.js`: all the strokes gained and Big 5 math, no screen code. `bm.js`: your numbers next to the comparison player. `data.js`: loads `data/shots.json` from the private repo with the saved key and keeps a copy for no signal. No personal data in this repo.
+- Strokes gained matches Shot Scope: each round scaled to 18 holes, then averaged; short game = inside 50 yards off the green.
+- Clubs start in Active or Retired from Shot Scope's tags; the button on a club's page overrides it on that phone.
+- If the shot file is missing, the Stats tab falls back to the old summary from `data/slim.json`.
+- Release: bump `version.txt`, `APPVER`, `DEEPV` and the `?v=` on the stats scripts (in `index.html` and `stats/index.html`).
+
 ## Chasing 9.9: Today (body and training tracking)
 
 `practice/body.js`. Opens on **Today**: elbow and shoulder numbers (0 to 10), hours slept, the day's plan from Golf Body Program v2 (tick each session), the daily lines (PT exercises, 8-minute mobility, shake by 3 pm, 35 g protein at dinner, meals logged) and the week's score against the training-log targets. Warnings for an elbow or shoulder at 5+ and two worsening mornings.
