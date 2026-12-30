@@ -263,6 +263,11 @@ body::before,.hm::before,#pr::before{content:"";position:absolute;left:0;right:0
 @keyframes chBit{0%{transform:none;opacity:1}75%{opacity:1}100%{transform:translate(var(--x),var(--y1)) rotate(var(--a));opacity:0}}
 @keyframes chFl{50%{background:#fff}}
 @media (prefers-reduced-motion:reduce){#cheer,#cheer *{animation:none!important}#cheer .l{transform:translateX(-.46em)}#cheer .r{transform:translateX(.46em) scaleX(-1)}#cheer i{display:none}}
+/* this club to this target */
+.tl{font-size:14px;font-weight:600;color:#D1D1D6;letter-spacing:.4px;text-transform:uppercase}.club::before{text-transform:uppercase}.tv{font-size:25px;font-weight:700;line-height:1.2}.tv small{display:block;font-size:18px;font-weight:600;color:#D1D1D6}
+.adv{margin-top:6px;font-size:19px;font-weight:600;color:var(--y)}
+.acts{display:flex;gap:10px;margin-top:10px}.acts button{min-height:44px;border-radius:22px;padding:0 16px;background:var(--fill);color:#fff;font-size:16px;font-weight:600;white-space:nowrap}.acts button[aria-pressed=true],.acts button.on{background:var(--y);color:#000}.tcs{flex-direction:column}.tcs button{min-height:50px;font-size:19px}
+.tight .tv{font-size:22px}.tight .tv small{font-size:16px}.tight .adv{font-size:17px;margin-top:4px}.tight .acts{margin-top:7px}
 </style></head><body>
 <div id="cheer" role="status"></div>
 <div id="pocket" aria-live="off"><div class="pkin"><div class="pkh" id="pkh"></div><div class="pkm" id="pkm"></div><div class="pkfb"><div><small>Front</small><span id="pkf"></span></div><div><small>Back</small><span id="pkb"></span></div></div><div class="pkc" id="pkc"></div><div class="pkt">Tap anywhere for the full screen</div></div></div>
@@ -288,6 +293,7 @@ body::before,.hm::before,#pr::before{content:"";position:absolute;left:0;right:0
 <div class="gps" id="gps"></div>
 <dialog id="plxd"><h2 style="margin-top:0">Why it plays <span id="plxh"></span></h2><div id="plxb"></div><p><button id="plxc" class="pri">Done</button></p></dialog>
 <dialog id="pld"><h2 style="margin:0 0 12px" id="pldh"></h2><div id="pldb"></div><button id="pldc" class="pri">Done</button></dialog>
+<dialog id="tcd"><h2 style="margin:0" id="tcdh"></h2><p class="gps" style="margin:4px 0 10px">Saved for every round on this hole.</p><div id="tcdb" class="acts tcs"></div><button id="tcdc" class="pri">Cancel</button></dialog>
 <dialog id="more">
  <h2 style="margin:0 0 10px">Round options</h2>
  <div class="grp">
@@ -450,7 +456,7 @@ function pick(pl){if(pl<=111){const w=wedge(pl);if(w)return w}const l=CLUBS.map(
 // Front or back pin (Scott, Dec 21): land just past a front pin and stay short of a back pin, on the green either way.
 // Front: the shortest shot that carries at least 1 yd past the pin. Back: the longest that carries at least 1 yd short of it.
 // lo and hi are the plays-like numbers to the front and back edges. Returns [club, carry], or null when no such shot lands on the green (then the usual pick stands).
-function pinPick(pin,pl,lo,hi){if(pl<30)return null;const S=[...WCLK.map(w=>[`${w[0]} · ${w[1]} (${w[2]})`,w[2]]),...CLUBS.filter(([c])=>!/Driver|3-wood|5-wood|°/.test(c)).map(([c])=>[c,today(c)])].sort((a,b)=>a[1]-b[1]);
+function pinPick(pin,pl,lo,hi){if(pl<30)return null;const S=[...WCLK.map(w=>[`${w[0]} · ${w[1]} (${w[2]})`,w[2]]),...CLUBS.filter(([c])=>!/Driver|wood|°/.test(c)).map(([c])=>[c,today(c)])].sort((a,b)=>a[1]-b[1]);
  const k=pin==="f"?S.find(x=>x[1]>=pl+1):S.filter(x=>x[1]<=pl-1).pop();return k&&k[1]>=lo+2&&k[1]<=hi-2?k:null}
 // the club box: the club large, how to hit it on the line below
 function clubParts(k){const w=/^(\d+°) · (\S+) \((\d+)\)(.*)$/.exec(k);if(w)return[w[1],`${w[2]} swing · ${w[3]} yds${w[4]}`];if(/^Around/.test(k))return["Around the green","Putter if you can, else bump"];const l=/^(.*) \((.*)\)$/.exec(k);return l?[l[1],l[2]]:[k,""]}
@@ -472,7 +478,59 @@ function plxShow(){if(!PLX)return;const{y,ft,wf,hd,cross}=PLX,p=plParts(y,ft,wf)
  <tr class="tot"><td><b>Plays like</b></td><td>${p.tot}</td></tr></table>
  <p class="gps">Pieces are rounded, so they can be 1 yard off the total.</p>`;$("plxd").showModal()}
 let PIN="m",PINH=null;
-function draw0(){if(PINH!==cur){PIN="m";PINH=cur}$("plx").style.display="none";$("why").dataset.e="1";
+/* ===== This club to this target (Scott, Dec 29, 2026): one club, one target, no reasons on the screen.
+ Greens: the club comes from the carries in Settings (solid strikes; mishits never club you up) and the plays-like number. FL = how far a flushed shot goes
+ against that carry (90th percentile, 60 Crow rounds); a flushed shot may finish at most 5 yds past the back edge, or it is one club less.
+ Can't reach: the closest spot that keeps water and fairway bunkers out of the landing area. Tee: the club for the hole, tap it to change. */
+const FL={"3-wood":1.08,"5-wood":1.08,"7-wood":1.12,"5-iron":1.09,"6-iron":1.06,"7-iron":1.07,"8-iron":1.1,"9-iron":1.07,"PW":1.1,"48°":1.15};
+const IRONS=["5-iron","6-iron","7-iron","8-iron","9-iron","PW","48°"],flush=c=>today(c)*FL[c];
+const TEEC={5:"7-wood",10:"5-wood",11:"3-wood"},teeClub=h=>(ld("cy_teec",{})[h])||TEEC[h]||"Driver"; // Playbook v2 tee clubs; every other par 4 and 5 is driver
+const NO5W=[2],NOWOOD=[18]; // Scott's plans: 7-wood, never 5-wood, on 2; no wood after the tee shot on 18
+// one line of advice, only where Scott's own scores back it strongly and recently (he approved both Dec 29): 5 from the tee, 18 until the last short shot
+const adviceFor=(h,o,pm)=>h===5&&o.tee?"Get it past the corner.":h===18&&pm>111&&!/^Dry/.test(o.tgt)?"Stay dry.":"";
+let SHOT=null,BAD=null; // BAD = where "Bad lie" was tapped; it clears on a new hole or once the ball is 15 yds away
+function inPoly(p,q){let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[0]>p[0])!==(b[0]>p[0])&&p[1]<(b[1]-a[1])*(p[0]-a[0])/(b[0]-a[0])+a[1])c=!c}return c}
+const onF=(k,p)=>(window.FEAT||[]).some(f=>f[0]===k&&inPoly(p,f[1]));
+function lineAt(hole,s){const ln=hole.line;for(let i=0;i<ln.length-1;i++){const L=dist(ln[i],ln[i+1]);if(s<=L||i===ln.length-2){const t=Math.max(0,Math.min(1,s/L));return[ln[i][0]+(ln[i+1][0]-ln[i][0])*t,ln[i][1]+(ln[i+1][1]-ln[i][1])*t]}s-=L}}
+const mv=(o,x,y)=>[o[0]+y/(R*Y)/rad(1),o[1]+x/(R*Y*Math.cos(rad(o[0])))/rad(1)];
+// the middle of the fairway level with a point on the hole line (the line itself where no fairway is mapped)
+const midC={};function mid(hole,s){const k=hole.h+":"+Math.round(s/2);if(midC[k])return midC[k];const c=lineAt(hole,s),v=xy(lineAt(hole,s+4),lineAt(hole,Math.max(0,s-4))),L=Math.hypot(v[0],v[1])||1,at=o=>mv(c,v[1]/L*o,-v[0]/L*o);
+ const runs=[];let r=null;for(let o=-48;o<=48;o+=4){if(onF("fairway",at(o))){r?r[1]=o:runs.push(r=[o,o])}else r=null}
+ const b=runs.filter(r=>r[1]-r[0]>=8).sort((a,b)=>Math.max(a[0],-a[1],0)-Math.max(b[0],-b[1],0))[0];return midC[k]=b?at((b[0]+b[1])/2):c}
+// the farthest spot down the fairway that is y yards from here
+function lineOut(hole,p,y){const s0=along(hole,p),s1=along(hole,centroid(hole.green));let q=null;for(let s=s0;s<=s1;s+=2){const c=mid(hole,s);if(dist(p,c)<=y)q=c;else if(q)break}return q}
+// what could go wrong in the landing area of a shot to q: 2 = water (counted from a mishit at 70% of the number), 1 = a fairway bunker, 0 = clear.
+// Sand within 40 yds of the green is not counted: closer still scores better there.
+function risk(hole,p,q,fl){const v=xy(q,p),L=Math.hypot(v[0],v[1])||1,u=[v[0]/L,v[1]/L],gc=centroid(hole.green),W=(window.FEAT||[]).filter(f=>f[0]==="water"&&f[1].some(z=>dist(z,q)<250)),B=(window.FEAT||[]).filter(f=>f[0]==="bunker"&&dist(centroid(f[1]),gc)>40&&dist(centroid(f[1]),q)<80);let r=0;
+ for(let a=L*.7;a<=L*fl+1;a+=5)for(let c=-20;c<=20;c+=5){const z=mv(p,u[0]*a+u[1]*c,u[1]*a-u[0]*c);if(W.some(f=>inPoly(z,f[1])))return 2;if(a>=L*.85&&Math.abs(c)<=10&&B.some(f=>inPoly(z,f[1])))r=1}return r}
+// how far the ball travels over the ground when the club carries its number, with this wind, temperature and hill
+function ground(hole,p,n,wf,me){let y=n,q=null;for(let i=0;i<3;i++){q=lineOut(hole,p,y);if(!q)return null;const e=elevAt(hole,along(hole,q)),ft=me!=null&&e!=null?e-me:0;y=(n-ft/3)/(1+wf+(1/tempF()-1))}q=lineOut(hole,p,y);return q&&{y,q}}
+function layUp(hole,p,o){const gc=centroid(hole.green),W=NOWOOD.includes(hole.h)?[]:onF("fairway",p)&&!NO5W.includes(hole.h)?["5-wood","7-wood"]:["7-wood"];
+ const say=x=>({...x,tgt:x.lv<=45?"Just short of the green":hole.h===18?"Dry ground short of the water":"Middle of the fairway"});let near=null;
+ for(const c of [...W,...IRONS,"54°"]){const wood=/wood/.test(c),fl=FL[c]||1.15;if(today(c)*fl>(wood?o.pf-5:o.pb+5))continue; // woods stay short of the green, irons may reach it
+  const g=ground(hole,p,today(c),o.wf,o.me);if(!g)continue;const r=risk(hole,p,g.q,fl),x={club:c,lv:dist(g.q,gc),pt:g.q};if(r===2)continue;
+  if(!r)return say(near&&x.lv-near.lv>25?near:x);near=near||x} // sand only wins an argument worth 25 yds or less
+ if(near)return say(near);
+ // water everywhere on the line: the farthest dry spot to either side of it, left first (18: dry ground short-left)
+ for(let y=170;y>=30;y-=10)for(const a of [0,-10,10,-20,20,-30,30]){const b=rad(bear(p,gc)+a),q=mv(p,Math.sin(b)*y,Math.cos(b)*y);if(dist(q,gc)>dist(p,gc)-15||lineDist(hole,q)>45||risk(hole,p,q,1.1)===2)continue;
+  const w=pick(y/(o.D/o.pm)),[club,sub]=clubParts(w);return{club:/wood|3-|Around/.test(club)?"Wedge":club,sub:sub.replace(/ · \d+ yds.*/,""),lv:dist(q,gc),pt:q,tgt:"Dry ground short of the water"}}
+ return null}
+function getOut(hole,p){const gc=centroid(hole.green),s0=along(hole,p);let L=[];for(let s=Math.max(0,s0-15);s<s0+110;s+=3){const q=mid(hole,s),d=dist(p,q);if(d<20||d>130||!onF("fairway",q)||onF("bunker",q))continue;let wet=false;for(let t=.1;t<=1;t+=.1)if(onF("water",[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]))wet=true;if(!wet)L.push({q,d})}
+ const o={club:"Wedge or punch",tgt:"Back to the fairway",bad:true};if(!L.length)return o;const m=Math.min(...L.map(x=>x.d)),b=L.filter(x=>x.d<=m+15).sort((a,b)=>dist(a.q,gc)-dist(b.q,gc))[0];return{...o,pt:b.q,lv:dist(b.q,gc)}}
+function shotPick(hole,p,o){const gc=centroid(hole.green),tee1=onTee(hole,p),{pm,pf,pb}=o;
+ if(BAD&&(BAD.h!==hole.h||dist(BAD.p,p)>15))BAD=null;
+ if(tee1&&pm>today("5-iron")+3){const c=teeClub(hole.h),q=lineOut(hole,p,today(c));return{club:c,tgt:"Middle of the fairway",pt:q,tee:true}}
+ const lie=pm>111&&!(hole.par===3&&along(hole,p)<=along(hole,teePt(hole))+40);
+ if(BAD&&lie)return{...getOut(hole,p),lie};
+ if(pm>today("5-iron")+3){const l=layUp(hole,p,o);return{...(l||{club:"Lay up",tgt:"Short of the water"}),lie}}
+ const pk=PIN==="m"?null:pinPick(PIN,pm,pf,pb);let ck=pk?pk[0]:pick(pm),i=IRONS.indexOf(ck);
+ while(i>=0&&i<IRONS.length-1&&flush(IRONS[i])>pb+5)ck=IRONS[++i];
+ const[club,sub]=clubParts(ck);let pt=gc,tgt="Middle of the green";
+ if(o.six||hole.h===18){const v=xy(gc,p),L=Math.hypot(v[0],v[1]),u=[v[0]/L,v[1]/L],b=o.six?-6:0;pt=mv(gc,u[0]*b-u[1]*5,u[1]*b+u[0]*5);tgt=o.six?"Front left of the green":"Left half of the green"}
+ if(PIN==="f"){tgt="Front pin, land just past it"}else if(PIN==="b"){tgt="Back pin, land just short of it"}
+ if(pm<30)return{club,sub,tgt:"On the green in one",pt:null};
+ return{club,sub:sub.replace(/ · \d+ yds/,""),tgt,pt,lie}}
+function draw0(){SHOT=null;if(PINH!==cur){PIN="m";PINH=cur}$("plx").style.display="none";$("why").dataset.e="1";
   document.body.classList.toggle("posted",$("posted").checked);
   const hole=COURSE.find(h=>h.h===cur);
   $("hn").textContent=cur;$("hp").textContent=hole?`Par ${hole.par} · ${TEES[tee][hole.h-1]}`:"";
@@ -483,12 +541,13 @@ function draw0(){if(PINH!==cur){PIN="m";PINH=cur}$("plx").style.display="none";$
   const wc=wind(br),hd=wc.head,wf=Math.max(-.3,Math.min(.3,hd>0?.01*hd:.005*hd));
   const adj=y=>plParts(y,ft,wf).tot;
   [["f",f],["m",m],["b",b]].forEach(([k,y])=>{$("r"+k).textContent=Math.round(y);$("p"+k).textContent=adj(y)});
-  const pm0=adj(m),ty=PIN==="f"?Math.min(f+5,m):PIN==="b"?Math.max(b-5,m):m, // a front or back pin sits about 5 yds inside the edge
+  const six=hole.h===6&&PIN==="m"&&along(hole,pos)<=along(hole,teePt(hole))+40; // hole 6 from the tee: Scott's plan is the front left, so the club is for just past the front edge
+  const pm0=adj(m),ty=six?Math.min(f+8,m):PIN==="f"?Math.min(f+5,m):PIN==="b"?Math.max(b-5,m):m, // a front or back pin sits about 5 yds inside the edge
  pm=adj(ty);document.querySelectorAll(".cols .c").forEach(c=>c.classList.toggle("sel",c.dataset.pin===PIN));
-  const pk=PIN==="m"?null:pinPick(PIN,pm,adj(f),adj(b)),ck=pk?pk[0]:pick(pm),cy=pk?pk[1]:+(/\((\d+)\)/.exec(ck)||[])[1]||today(ck),tee1=onTee(hole,pos),far=pm>today("3-wood")+15,lay=/3-wood|5-wood/.test(ck),pd=far||lay?NaN:Math.round(cy-pm);
-  $("club").dataset.l=tee1&&far?"From the tee":PIN==="m"?"Club · middle pin":`${PIN==="f"?"Front":"Back"} ${pm}${isNaN(pd)?"":pd?` · lands ${Math.abs(pd)} ${pd>0?"past":"short"}`:" · lands at pin"}`;PLX={y:ty,ft,wf,hd,cross:wc.cross,pin:PIN};const dv=pm0-Math.round(m);$("plxv").textContent=(dv>=0?"+":"")+dv;$("plx").style.display="";
-  const[big,sub]=far?(tee1?["Tee shot",""]:["Out of reach",`Plays ${pm}`]):lay?["Lay up",`Plays ${pm}. No 3W or 5W into a green`]:clubParts(ck);
-  $("club").innerHTML=big+(sub?`<em>${sub}</em>`:"");$("club").dataset.t=big+(sub?" · "+sub:"");$("club").classList.toggle("long",big.length>10);$("club").classList.toggle("xl",big.length>13);
+  PLX={y:ty,ft,wf,hd,cross:wc.cross,pin:PIN};const dv=pm0-Math.round(m);$("plxv").textContent=(dv>=0?"+":"")+dv;$("plx").style.display="";
+  SHOT=shotPick(hole,pos,{pm,pf:adj(f),pb:adj(b),D:m,wf,me,six});
+  SHOT.adv=adviceFor(hole.h,SHOT,pm);const{club:big,sub}=SHOT;$("club").dataset.l="Club";
+  $("club").innerHTML=big+(sub?`<em>${sub}</em>`:"");$("club").dataset.t=big+(sub?" · "+sub:"");$("club").classList.toggle("long",big.length>10);$("club").classList.toggle("xl",big.length>16);
   const x=Math.round(Math.abs(wc.cross)),h=Math.round(hd);
   $("why").dataset.e="0";$("why").innerHTML=`Grey = laser yards. Elevation <b>${ft>=0?"+":""}${Math.round(ft/3)}</b> (${Math.round(ft)} ft) · Wind <b>${Math.abs(h)<1?"none":h>0?"into "+h+" mph":"down "+(-h)+" mph"}</b>${x>=2?` · from the ${wc.cross>0?"right":"left"} ${x} mph, aim ${wc.cross>0?"right":"left"}`:""} · ${wx?`${Math.round(wx.t)}°F`:"no weather yet"}`;
 }
@@ -676,10 +735,10 @@ let mHole=null,vw={z:1,x:0,y:0};function mapDraw(){const hole=COURSE.find(h=>h.h
  h+=`<polyline points="${P(hole.line)}" fill="none" stroke="#fff" stroke-opacity="${ph?.7:.35}" stroke-dasharray="4 6"/>`;
  // 50-yd marks along the line from the green
  const gc=centroid(hole.green);const me=pos&&dist(pos,gc)<700?pos:null;const from=me||teePt(hole);
- if(mtgt){const a=S(F.loc(from)),b=S(F.loc(mtgt)),c=S(F.loc(gc));
+ const tg=mtgt||(me0&&!$("posted").checked&&SHOT&&SHOT.pt)||null;if(tg){const a=S(F.loc(from)),b=S(F.loc(tg)),c=S(F.loc(gc));
   h+=`<polyline points="${a.join(",")} ${b.join(",")} ${c.join(",")}" fill="none" stroke="#f2c230" stroke-width="2.5"/>`;
-  const d1=Math.round(dist(from,mtgt)),d2=Math.round(dist(mtgt,gc)),lab=(p,q,t)=>`<text x="${(p[0]+q[0])/2+8}" y="${(p[1]+q[1])/2}" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" font-size="16" font-weight="700">${t}</text>`;
-  h+=lab(a,b,d1)+lab(b,c,d2)+`<circle cx="${b[0]}" cy="${b[1]}" r="9" fill="none" stroke="#f2c230" stroke-width="3"/><circle cx="${b[0]}" cy="${b[1]}" r="2.5" fill="#f2c230"/>`}
+  const d1=Math.round(dist(from,tg)),d2=Math.round(dist(tg,gc)),lab=(p,q,t)=>`<text x="${(p[0]+q[0])/2+8}" y="${(p[1]+q[1])/2}" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" font-size="16" font-weight="700">${t}</text>`;
+  h+=lab(a,b,d1)+(d2>12?lab(b,c,d2):"")+`<circle cx="${b[0]}" cy="${b[1]}" r="9" fill="none" stroke="#f2c230" stroke-width="3"/><circle cx="${b[0]}" cy="${b[1]}" r="2.5" fill="#f2c230"/>`}
  {const tp=S(F.loc(teePt(hole)));h+=`<rect x="${tp[0]-5}" y="${tp[1]-5}" width="10" height="10" rx="2" fill="#fff" stroke="#10231a" stroke-width="1.5"/>`}
  if(me){const m=S(F.loc(me));h+=`<circle cx="${m[0]}" cy="${m[1]}" r="8" fill="#2d8cff" stroke="#fff" stroke-width="2.5"/>`}
  sv.setAttribute("viewBox",`0 0 ${bw} ${bh}`);sv.innerHTML=h;sv._F=F;sv._S={sc,cx,bw,bh};
@@ -866,7 +925,7 @@ async function sgShow(r){const el=$("hvsg");if(!r.t0&&!r.t1){el.innerHTML="";ret
 $("ghkey").value=ld("cy_ghkey","");$("ghkey").onchange=()=>{sv("cy_ghkey",$("ghkey").value.trim());localStorage.removeItem("cy_slim")};
 $("keycp").onclick=async()=>{const k=$("ghkey").value.trim();let m="No key saved here";if(k)try{await navigator.clipboard.writeText(k);m="Copied"}catch(e){m="Could not copy"}$("keycp").textContent=m;setTimeout(()=>$("keycp").textContent="Copy key",2000)};
 /* ===== Backup: rounds, the round in progress and settings saved to data/caddie.json in the private data repo ===== */
-const CK=["cy_hist","cy_round","cy_del","cy_carries","cy_base","cy_tee","cy_stimp","cy_bmul","cy_gr","cy_showrun","cy_h0","cy_quote","cy_posted","cy_pocket","cy_pkidle","cy_photo","cy_cheer"];
+const CK=["cy_hist","cy_round","cy_del","cy_carries","cy_base","cy_tee","cy_stimp","cy_bmul","cy_gr","cy_showrun","cy_h0","cy_quote","cy_posted","cy_pocket","cy_pkidle","cy_photo","cy_cheer","cy_teec"];
 $("qset").checked=ld("cy_quote",true);document.body.classList.toggle("noq",!$("qset").checked);$("qset").onchange=()=>{sv("cy_quote",$("qset").checked);document.body.classList.toggle("noq",!$("qset").checked)};
 let cTimer=0,cDue=0,cBusy=false,cReady=false,cReload=false;
 const cKey=()=>ld("cy_ghkey","")||GLS("tok"),cRepo=()=>GLS("repo")||"uscscott32-ai/crow-practice-data";
@@ -901,7 +960,7 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden){if(ld("cy_
 $("set").addEventListener("close",()=>{if(cKey()&&!cReady)cloudStart();else if(cKey()&&!ld("cy_synced",0))cloudStart()});
 
 /* ===== Hole plan: strategy only (targets, safe misses, bogey holes; no clubs, no fixed tee aim side). From Playbook v2, Instructions v4.3, the Sept 19 hole 4 plan. Plus trouble yardages ===== */
-const PLAN={"1": ["Approach: front-edge number, aim front-right. Long is dead.", "Never at a left pin. Miss short-right; land chips short of the hole."], "2": ["Second: as close as you can, clean, center. No 3W/5W into the green.", "Third: right-center. Left is death; short-right is the bailout."], "3": ["Approach: front edge +5, center, never a side pin. Long is the street.", "Short of the false front is the free miss. One bunker shot max, take 5."], "4": ["Center of the green, every pin, including front.", ""], "5": ["Tee: hold the fairway. From the right rough: punch, one wedge, take 5.", "Approach: front-edge number, lower tier center, any pin."], "6": ["Front-left third of the green, never the flag.", "Short is the only safe miss. Bogey is a good score."], "7": ["Tee: cross the swale; that decides the hole.", "Approach: middle number, center. Short at the low point is fine."], "8": ["Middle of the green; never the right bunkers.", "You come up short 42% here: take enough for the middle."], "9": ["Approach: add for the elevated green; lower tier, center, any pin.", "Long approach: lay short, chip, take 5. No wood here. Bogey is a good score."], "10": ["Tee: carry the water, stay short of the left downslope.", "Approach: add for the elevated green; middle of the pin's tier. Miss short."], "11": ["Tee: stay short of the left bunker.", "Approach: enough for the middle, center-right. Never the front-left pin."], "12": ["A spot in the middle of the green, every pin.", "Dry side; enough to carry the water on a mishit."], "13": ["Second: lay up to leave 100–125 for the third.", "Third: add for elevation; the middle, even to a front pin."], "14": ["Tee: clear the corner; left is the side to avoid.", "Approach: middle-to-back of the green, not the pin. Long is safe."], "15": ["Tee: keep it out of the left fairway bunkers.", "Approach: right half at the center number. Short is fine; long is the back bunker."], "16": ["Middle of the pin's tier. Short is the safe miss.", "Two putts. Bogey is fine."], "17": ["Tee: right behind the trees is the miss to avoid.", "180 or less, clean lie: front-center. Else no wood, lay up to ~100. Bogey is a good score."], "18": ["Tee: trees right, water left; don't overcorrect.", "In range: left half of the green. Else dry ground short-left. No wood. Bogey is a good score."]};
+const PLAN={"1": ["Approach: front-edge number, aim front-right. Long is dead.", "Never at a left pin. Miss short-right; land chips short of the hole."], "2": ["Second: as close as you can, clean, center. No 3W/5W into the green.", "Third: right-center. Left is death; short-right is the bailout."], "3": ["Approach: front edge +5, center, never a side pin. Long is the street.", "Short of the false front is the free miss. One bunker shot max, take 5."], "4": ["Center of the green, every pin, including front.", ""], "5": ["Tee: hold the fairway. From the right rough: punch, one wedge, take 5.", "Approach: front-edge number, lower tier center, any pin."], "6": ["Front-left third of the green, never the flag.", "Short is the only safe miss. Bogey is a good score."], "7": ["Tee: cross the swale; that decides the hole.", "Approach: middle number, center. Short at the low point is fine."], "8": ["Middle of the green; never the right bunkers.", "You come up short 42% here: take enough for the middle."], "9": ["Approach: add for the elevated green; lower tier, center, any pin.", "Long approach: lay short, chip, take 5. No wood here. Bogey is a good score."], "10": ["Tee: carry the water, stay short of the left downslope.", "Approach: add for the elevated green; middle of the pin's tier. Miss short."], "11": ["Tee: stay short of the left bunker.", "Approach: enough for the middle, center-right. Never the front-left pin."], "12": ["A spot in the middle of the green, every pin.", "Dry side; enough to carry the water on a mishit."], "13": ["Second: as close to the green as is safe.", "Third: add for elevation; the middle, even to a front pin."], "14": ["Tee: clear the corner; left is the side to avoid.", "Approach: middle-to-back of the green, not the pin. Long is safe."], "15": ["Tee: keep it out of the left fairway bunkers.", "Approach: right half at the center number. Short is fine; long is the back bunker."], "16": ["Middle of the pin's tier. Short is the safe miss.", "Two putts. Bogey is fine."], "17": ["Tee: right behind the trees is the miss to avoid.", "180 or less, clean lie: front-center. Else as close as is safe, no wood into the green. Bogey is a good score."], "18": ["Tee: trees right, water left; don't overcorrect.", "In range: left half of the green. Else dry ground short-left. No wood. Bogey is a good score."]};
 // water and fairway bunkers in play on this hole, ahead of you: yards to reach and to carry
 function hazards(hole,from){const out=[],fa=along(hole,from),gc=centroid(hole.green),ga=along(hole,gc);
  (window.FEAT||[]).forEach(f=>{const k=f[0];if(k!=="water"&&k!=="bunker")return;const pts=f[1].filter(p=>lineDist(hole,p)<35);if(!pts.length)return;
@@ -920,9 +979,11 @@ function planNow(hole,from){const L=(PLAN[hole.h]||[]).filter(x=>x),cut=x=>{cons
 function planDraw(){const el=$("plan");if(!el)return;const hole=COURSE.find(h=>h.h===cur);if(!hole){el.innerHTML="";return}
  const pl=(PLAN[cur]||[]).filter(x=>x),gc=centroid(hole.green),me=pos&&dist(pos,gc)<700&&lineDist(hole,pos)<80?pos:null,from=me||teePt(hole),now=planNow(hole,from);
  const hz=(me&&dist(from,gc)<30?[]:hazards(hole,from)).map(h=>`<div>${h.k==="water"?"Water":"Bunker"}${h.s?" "+h.s:""} <b>${h.r}</b> to reach, <b>${h.c}</b> to carry</div>`).join(""),hb=hz?`<div class="hz">${hz}${me?"":"<div>(from the tee)</div>"}</div>`:"";
- el.innerHTML=now.map(x=>`<div>${x}</div>`).join("")+hb+(pl.length>now.length||hole.h===5?'<button class="plb" id="plb">Full hole plan ›</button>':"");
+ el.innerHTML=SHOT&&!$("posted").checked?`<div class="tl">Target</div><div class="tv">${SHOT.tgt}${SHOT.lv?`<small>Leaves ${Math.round(SHOT.lv)}</small>`:""}</div>${SHOT.adv?`<div class="adv">${SHOT.adv}</div>`:""}<div class="acts">${SHOT.lie?`<button id="badb" aria-pressed="${!!BAD}">Bad lie</button>`:""}${SHOT.tee?'<button id="teeb">Change club</button>':""}<button id="plb">Hole plan ›</button></div>`:now.map(x=>`<div>${x}</div>`).join("")+hb+(pl.length>now.length||hole.h===5?'<button class="plb" id="plb">Full hole plan ›</button>':"");
  $("pldh").textContent=`Hole ${cur} plan`;$("pldb").innerHTML=pl.map(x=>`<div>${x}</div>`).join("")+hb}
-$("plan").addEventListener("click",e=>{if(e.target.id==="plb"){e.stopPropagation();$("pld").showModal()}});$("pldc").onclick=()=>$("pld").close();
+$("plan").addEventListener("click",e=>{const id=e.target.id;if(id==="plb"){e.stopPropagation();$("pld").showModal()}else if(id==="badb"){e.stopPropagation();BAD=BAD?null:{h:cur,p:pos};draw()}else if(id==="teeb"){e.stopPropagation();teeSheet()}});
+function teeSheet(){const c=teeClub(cur);$("tcdh").textContent=`Tee club, hole ${cur}`;$("tcdb").innerHTML=["Driver","3-wood","5-wood","7-wood","5-iron","6-iron","7-iron"].map(k=>`<button data-c="${k}" class="${k===c?"on":""}">${k}</button>`).join("");$("tcd").showModal()}
+$("tcdb").onclick=e=>{const c=e.target.dataset.c;if(!c)return;const o={...ld("cy_teec",{})};if(c===(TEEC[cur]||"Driver"))delete o[cur];else o[cur]=c;sv("cy_teec",o);$("tcd").close();draw()};$("tcdc").onclick=()=>$("tcd").close();$("pldc").onclick=()=>$("pld").close();
 
 /* ===== Handicap Index: shared with Grind 9.9 through data/body.json (field hcp; newest update wins) ===== */
 const HCP0={v:14.3,low:11.4,date:"2026-12-16",u:1};let hEdit=false;
@@ -1050,7 +1111,7 @@ $("pkset").checked=pkOn();$("pkset").onchange=()=>{sv("cy_pocket",$("pkset").che
 $("pkidle").value=String(pkIdle());$("pkidle").onchange=()=>sv("cy_pkidle",+$("pkidle").value);
 
 /* ===== Auto-update: reload when a newer version is on the server ===== */
-const APPVER="2026-12-29a";$("appver").textContent="Caddie 9.9 · version "+APPVER;
+const APPVER="2026-12-29b";$("appver").textContent="Caddie 9.9 · version "+APPVER;
 async function checkVer(){try{const r=await fetch("version.txt?t="+Date.now(),{cache:"no-store"});const v=(await r.text()).trim();if(v&&v!==APPVER&&sessionStorage.getItem("cy_tried")!==v){sessionStorage.setItem("cy_tried",v);location.replace("./?v="+encodeURIComponent(v));return true}}catch(e){}return false}
 checkVer().then(re=>{if(!re&&gpsW==null)gpsStart();if(!re)setTimeout(phAll,4000)});document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkVer()});
 window.addEventListener("resize",()=>mapDraw());window.__test={mapDraw,setT:p=>{mtgt=p},COURSE,fmb,findHole,bear,dist,set:(p,w)=>{pos=p;acc=4;wx=w;if(COURSE.length)cur=findHole(p)||cur;draw()}};
