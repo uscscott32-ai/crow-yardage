@@ -43,6 +43,7 @@ Weather: Open-Meteo. Course data: OpenStreetMap (ODbL). Elevation: USGS 3DEP.
 
 Data: `data/body.json` in the private data repo (same key as the game log), merged by day and by entry, so the Room can read it for the Sunday review. Saved on the phone first.
 - Backup: rounds, the round in progress and settings save to `data/caddie.json` in the private crow-practice-data repo (key in Settings), and restore on a fresh install.
+- **This club to this target** (`shotPick` in `index.html`): one club and one target per shot, no reasons on the screen; the hole plan and water/bunker numbers sit behind "Hole plan". Greens: club from the carries in Settings and the plays-like number, capped so a flushed shot (`FL`, from 60 Crow rounds with the 2026 irons) finishes at most 5 yds past the back edge. Can't reach: closest spot that keeps water, and usually fairway bunkers, out of the landing area. Tee: Playbook club per hole (`TEEC`), "Change club" saves another. "Bad lie": back to the fairway, a fixed rule, not from data. Redo `FL` when new irons have enough shots.
 - Hole plan strip on each hole (locked plans from Playbook v2, Instructions v4.3 and the Dec decisions; hole 4 has none yet) and yards to reach and carry water and fairway bunkers in play ahead of you (from the tee spot when GPS is off the hole).
 
 ## Side Action (golf games)
