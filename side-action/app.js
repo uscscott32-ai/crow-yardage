@@ -1,7 +1,7 @@
 // Side Action screens. Scoring lives in engine.js, rules text in rules.js.
 (function () {
   'use strict';
-  const VER = '2026-12-28a', E = ENGINE, G = E.G, $ = id => document.getElementById(id), app = $('app');
+  const VER = '2026-12-29a', E = ENGINE, G = E.G, $ = id => document.getElementById(id), app = $('app');
   const ld = (k, d) => { try { const v = localStorage.getItem('sa_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const sv = (k, v) => { try { localStorage.setItem('sa_' + k, JSON.stringify(v)); } catch (e) { toast('This phone is out of storage'); } };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -84,6 +84,7 @@
       let h = `<div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center"><div><div class="big">Side Action</div><div class="m">${esc(E.COURSES.crow.name)}</div></div><button class="g" style="min-height:44px" ${A('nav', 'settings')}>Settings</button></div>`;
       if (R) h += go(R.on ? `Resume round · hole ${R.cur}` : 'Continue setting up', A('resume')) + `<button class="m ct" style="min-height:40px" ${A('drop')}>${tmp.drop ? '<span class="o">Tap again to throw this round away</span>' : 'Throw this round away'}</button>`;
       else h += go('Start a round', A('start'));
+      h += go('Pick a random game', A('random'), 's');
       if (last) {
         const k = last.players.findIndex(p => p.id === me), hasD = last.games.some(g => g.unit !== 'pt');
         h += sec('Last round · ' + day(last.t0)) + `<div class="c">${L(T(esc(last.games.map(g => NAME(g.k)).join(', ')), esc(last.players.map(p => p.name).join(', '))), k >= 0 ? amt(hasD ? last.total.$[k] : last.total.pt[k], hasD ? '$' : 'pt') : '<span class="m">›</span>', A('open', last.id))}</div>`;
@@ -97,6 +98,7 @@
       const gv = E.given(R), lock = Object.keys(R.holes).length > 0, tees = Object.keys(E.course(R).tees), free = roster.filter(p => !R.players.some(q => q.id === p.id));
       let h = hd(lock ? 'Round' : 'Home', "Who's playing");
       if (!lock) { h += seg([['18', '18 holes'], ['front', 'Front 9'], ['back', 'Back 9']], 'nines', R.nines, 'nines'); if (R.nines === '18') h += seg([[1, 'Start on 1'], [10, 'Start on 10']], 'start', R.start, 'startOn'); }
+      if (R.want) h += `<div class="b">${NAME(R.want)} · ${R.wantN} players</div>`;
       if (R.players.length) h += `<div class="m">Check each index. It starts with the last one used. The top player is first in games that take turns.</div>`;
       R.players.forEach((p, i) => {
         h += `<div class="c p"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">${`<div style="min-width:0"><div class="t">${esc(p.name)}</div><div class="m">Course handicap <span id="ch${i}">${p.ch}</span></div></div>`}<span style="display:flex;gap:6px;flex:none">${lock ? '' : `${i ? `<button class="f" ${A('up', i)} aria-label="Move ${esc(p.name)} up">↑</button>` : ''}<button class="f" style="font-size:15px;color:#d5d5da" ${A('rm', i)}>Remove</button>`}</span></div>
@@ -115,8 +117,18 @@
       const isT = k => G[k].T || k === 'sixes', show = k => f === 'all' ? !G[k].S : f === 'side' ? G[k].S : f === 'team' ? isT(k) : !G[k].S && !isT(k);
       const row = k => { const g = on(k), no = !g && ((ob && !G[k].S) || (ob && G[k].own) || (G[k].B && R.games.some(x => !G[x.k].S || G[x.k].own))); return `<div class="l"><button style="display:flex;gap:11px;align-items:center;flex:1;min-height:44px;${no ? 'opacity:.4' : ''}" ${A(g ? 'cfg' : 'pick', k)}><span class="k ${g ? 'on' : ''}">${g ? '✓' : ''}</span>${T(NAME(k), g ? sumTxt(g) + ' ›' : TAG[k])}</button>${ib(k)}</div>`; };
       const picked = R.games.map(g => g.k), rest = ks.filter(k => !on(k) && show(k)), fl = [['all', 'All'], ['own', 'Own ball']]; if (ks.some(isT)) fl.push(['team', 'Teams']); fl.push(['side', 'Side bets']);
-      return hd('Players', 'Games') + seg(fl, 'f', f, 'filter') + `<div class="m">${ks.filter(k => !G[k].S).length} games fit ${n} players${R.nines === '18' ? '' : ' over 9 holes'}. Tap i for the rules.</div>` + (picked.length ? sec('Picked') + `<div class="c">${picked.map(row).join('')}</div>` : '') + sec(f === 'side' ? 'Side bets' : 'More games') + `<div class="c">${rest.map(row).join('')}</div>` +
+      return hd('Players', 'Games') + seg(fl, 'f', f, 'filter') + `<div class="m">${ks.filter(k => !G[k].S).length} games fit ${n} players${R.nines === '18' ? '' : ' over 9 holes'}. Tap i for the rules.</div>` + go('Pick a random game', A('random', 'setup'), 's') + (picked.length ? sec('Picked') + `<div class="c">${picked.map(row).join('')}</div>` : '') + sec(f === 'side' ? 'Side bets' : 'More games') + `<div class="c">${rest.map(row).join('')}</div>` +
         (ob ? `<div class="m ct">${NAME(ob.k)} has one score per team, so games that need your own score are off.</div>` : '') + foot(go(picked.length ? (R.on ? 'Back to the round' : 'Start the round') : 'Pick a game', A('play') + (picked.length ? '' : ' disabled')));
+    },
+    random() {
+      const n = V.n, g = V.g && RG[V.g], fromSetup = V.setup, live = R && !fromSetup, ks = pool(n, fromSetup ? R.nines : '18');
+      let h = hd(fromSetup ? 'Games' : 'Home', 'Random game');
+      h += fromSetup ? `<div class="m ct">${n} players${R.nines === '18' ? '' : ', 9 holes'} · ${ks.length} games in the draw</div>` : sec('How many players?') + seg([[2, '2'], [3, '3'], [4, '4']], 'n', n, 'rn') + `<div class="m ct">${ks.length} games in the draw</div>`;
+      h += `<div class="c p ct" style="min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:4px"><div class="big" id="rg" style="font-size:30px">${g ? NAME(g.k) : 'Ready?'}</div><div class="m" id="rt">${g ? TAG[g.k] : 'Tap the button and the app picks one.'}</div></div>`;
+      if (g) h += `<div class="c p" id="rd">${esc(g.how)}</div><button class="g ct" id="rl" style="min-height:44px" ${A('rule', g.k)}>Full rules</button>`;
+      if (g && fromSetup && R.games.some(x => !G[x.k].S)) h += '<div class="m ct">Playing this replaces the games you picked. Side bets stay.</div>';
+      if (g && live) h += '<div class="m ct">Finish or throw away the round you have open to play this one.</div>';
+      return h + foot(g ? go('Pick again', A('spin'), 's') + go('Play this game', A('userand') + (live ? ' disabled' : '')) : go('Pick a game for us', A('spin')));
     },
     cfg() {
       const g = R.games.find(x => x.k === V.k); if (!g) return S.games();
@@ -241,6 +253,11 @@
     return half.map(a => `<table><tr><th>Hole</th>${a.map(h => `<th>${tap ? `<button ${A('hole', h)}>${h}</button>` : h}</th>`).join('')}<th></th></tr><tr class="m"><td>Par</td>${a.map(h => `<td>${c.par[h - 1]}</td>`).join('')}<td>${a.reduce((s, h) => s + c.par[h - 1], 0)}</td></tr>${rows.map(([n, f]) => `<tr><td>${esc(n)}</td>${a.map(h => `<td>${f(h) || ''}</td>`).join('')}<td><b>${a.reduce((s, h) => s + (f(h) || 0), 0) || ''}</b></td></tr>`).join('')}</table>`).join('');
   }
 
+  // ---- Random game ----
+  const pool = (n, nines) => Object.keys(G).filter(k => !G[k].S && E.fits(k, n, nines));
+  const rand = n => { const a = new Uint32Array(1), top = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(a); while (a[0] >= top); return a[0] % n; };
+  let seen = [], spin = 0; // games already shown are skipped until every game has come up
+
   // ---- Season and debts ----
   function season(y, u = '$') {
     const m = {};
@@ -299,8 +316,27 @@
     rm(i) { R.players.splice(+i, 1); R.players.forEach(p => { p.adj = 0; }); trim(); saveR(); draw(); },
     up(i) { const p = R.players.splice(+i, 1)[0]; R.players.splice(i - 1, 0, p); saveR(); draw(); },
     adj(v) { const [i, d] = v.split('|').map(Number); R.players[i].adj = (R.players[i].adj || 0) + d; saveR(); draw(); },
-    togames() { if (R.players.some(p => p.idx === null)) return toast('Every player needs an index'); R.players.forEach(syncRoster); saveAll(); saveR(); nav({ s: 'games' }); },
+    togames() { if (R.players.some(p => p.idx === null)) return toast('Every player needs an index'); R.players.forEach(syncRoster); saveAll();
+      const k = R.want; delete R.want; delete R.wantN;
+      if (k && E.fits(k, R.players.length, R.nines)) { R.games = [newGame(k)]; saveR(); back = []; return nav({ s: 'cfg', k }, 1); }
+      saveR(); nav({ s: 'games' }); if (k) toast(`${NAME(k)} does not fit this group. Pick another.`);
+    },
     filter(v) { const n = R.players.length, a = ['all', 'own']; if (n === 4) a.push('team'); a.push('side'); tmp.f = a[+v.split('|')[1]]; draw(); },
+    random(v) { nav(v ? { s: 'random', n: R.players.length, setup: 1 } : { s: 'random', n: ld('rn', 4) }); },
+    rn(v) { V.n = [2, 3, 4][+v.split('|')[1]]; V.g = null; sv('rn', V.n); draw(); },
+    spin() {
+      if (spin) return; const ks = pool(V.n, V.setup ? R.nines : '18'); let left = ks.filter(k => !seen.includes(k)); if (!left.length) { seen = seen.filter(k => !ks.includes(k)); left = ks.filter(k => k !== V.g); }
+      const k = left[rand(left.length)], at = V; seen.push(k); ['rd', 'rl'].forEach(z => { if ($(z)) $(z).style.visibility = 'hidden'; });
+      const end = () => { clearInterval(spin); spin = 0; if (V !== at) return; V.g = k; draw(); };
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
+      let i = 0; $('rt').textContent = 'Picking…'; spin = setInterval(() => { if (V !== at || ++i > 11) return end(); $('rg').textContent = NAME(ks[rand(ks.length)]); }, 90);
+    },
+    userand() {
+      if (spin) return; const k = V.g;
+      if (V.setup) { R.games = R.games.filter(g => G[g.k].S && !(G[k].B && G[g.k].own)); R.games.unshift(newGame(k)); saveR(); back = []; return nav({ s: 'cfg', k }, 1); }
+      const n = V.n; ACT.start(); if (R.players.length > n) { const keep = [...R.players].sort((a, b) => (b.id === me) - (a.id === me)).slice(0, n); R.players = R.players.filter(p => keep.includes(p)); }
+      R.games = []; R.want = k; R.wantN = n; saveR(); draw(true);
+    },
     pick(k) {
       const ob = E.oneBall(R), own = R.games.some(g => !G[g.k].S || G[g.k].own);
       if (ob && !G[k].S) return toast(`Remove ${NAME(ob.k)} first. It has one score per team.`); if (ob && G[k].own) return toast(`${NAME(k)} needs each player's own score`); if (G[k].B && own) return toast(`${NAME(k)} has one score per team. Remove the other games first.`);
