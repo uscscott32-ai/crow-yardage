@@ -19,7 +19,9 @@ function sum(shots,rs){const by={};let raw=0;shots.forEach(s=>{by[s.ri]=(by[s.ri
  const sd=n>1?Math.sqrt(shots.reduce((a,s)=>a+(s.sg-per)**2,0)/(n-1)):0,e=n>1?1.28*sd/Math.sqrt(n):null;
  return{n,per18:p.reduce((a,b)=>a+b,0)/(rs.length||1),per,e,rounds:p}}
 function pick(rs,f){const ok=new Set(rs.map(r=>r.i));return ALL.filter(s=>ok.has(s.ri)&&(!f||match(s,f)))}
-function match(s,f){return(!f.a||s.a===f.a)&&(!f.lie||f.lie.includes(s.lie))&&(!f.club||s.club===f.club)&&(!f.par||s.h.p===f.par)&&(!f.hole||s.h.n===f.hole)&&(f.lo==null||s.d>=f.lo)&&(f.hi==null||s.d<f.hi)&&(!f.tees||s.r.t===f.tees)}
+function match(s,f){return(!f.a||s.a===f.a)&&(!f.lie||f.lie.includes(s.lie))&&(!f.club||s.club===f.club)&&(!f.par||s.h.p===f.par)&&(!f.hole||s.h.n===f.hole)&&(f.lo==null||s.d>=f.lo)&&(f.hi==null||s.d<f.hi)&&(!f.tees||s.r.t===f.tees)&&(!f.off||s.a!=='P')&&(!f.any||several(s,f.any))}
+// Several picks at once (Explore): any of the picks inside a filter, and every filter must fit
+function several(s,o){return(!o.lie||o.lie.includes(s.lie))&&(!o.club||o.club.includes(s.club))&&(!o.par||o.par.includes(s.h.p))&&(!o.hole||o.hole.includes(s.h.n))&&(!o.band||o.band.some(b=>s.d>=b[0]&&s.d<b[1]))}
 // Where a missed approach finished, from the pin: the bigger of short/long and left/right
 function miss(s){if(s.to==='g')return'on';if(s.to==='x')return'pen';return Math.abs(s.long)>=Math.abs(s.side)?(s.long<0?'short':'long'):(s.side<0?'left':'right')}
 const med=a=>{if(!a.length)return null;const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
