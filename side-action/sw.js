@@ -1,5 +1,5 @@
 // Works with no signal: files with ?v= never change, so they come from the phone; the page itself is fetched fresh when there is signal.
-const C = 'side-action-2026-12-29b', V = '2026-12-29b', FILES = ['./', 'rules.js?v=' + V, 'engine.js?v=' + V, 'app.js?v=' + V, 'manifest.json', 'icon-192.png?v=1', 'apple-touch-icon.png?v=1'];
+const C = 'side-action-2027-01-01a', V = '2027-01-01a', FILES = ['./', 'rules.js?v=' + V, 'engine.js?v=' + V, 'app.js?v=' + V, 'manifest.json', 'icon-192.png?v=1', 'apple-touch-icon.png?v=1'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('side-action-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

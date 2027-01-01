@@ -85,12 +85,23 @@ eq([2, 3, 4].map(k => Object.keys(E.G).filter(x => !E.G[x].S && E.fits(x, k, '18
 // Random rounds: money adds to zero, nothing breaks, full or part rounds, any start, plus handicaps
 let s = 7; const rnd = k => (s = (s * 1103515245 + 12345) % 2147483648) % k, pick = a => a[rnd(a.length)], bo = () => rnd(2) === 1;
 for (let q = 0; q < 6000; q++) {
-  const N = 2 + rnd(3), nines = pick(['18', '18', 'front', 'back']), ks = Object.keys(E.G).filter(k => E.fits(k, N, nines)), k = pick(ks);
-  const g = { k, net: bo(), unit: pick(['$', 'pt']), stake: 1 + rnd(5), stake2: 1, sides: rnd(3), teams: bo(), press: pick(['off', 'hand', 'auto']), ver: pick(['match', nines === '18' ? 'nassau' : 'match', 'stroke']), three: bo(), carry: bo(), mod: bo(), point: bo(), sweep: bo(), steal: bo(), rot: bo(), solo: rnd(3), flip: bo(), cap: pick([0, 20]), flat: bo(), max: 6, next: pick(['order', 'low']), triple: bo(), holes: [2, 13], last: bo() };
+  const N = 2 + rnd(3), nines = pick(['18', '18', 'front', 'back']), cut = nines !== '18' && bo(), ks = Object.keys(E.G).filter(k => E.fits(k, N, cut ? '18' : nines)), k = pick(ks);
+  const g = { k, net: bo(), unit: pick(['$', 'pt']), stake: 1 + rnd(5), stake2: 1, sides: rnd(3), teams: bo(), press: pick(['off', 'hand', 'auto']), ver: pick(['match', nines === '18' || cut ? 'nassau' : 'match', 'stroke']), three: bo(), carry: bo(), mod: bo(), point: bo(), sweep: bo(), steal: bo(), rot: bo(), solo: rnd(3), flip: bo(), cap: pick([0, 20]), flat: bo(), max: 6, next: pick(['order', 'low']), triple: bo(), holes: [2, 13], last: bo() };
   if (k === 'two1' && g.ver === 'stroke') g.ver = 'match';
-  const r = { nines, start: pick([1, 10]), players: names.slice(0, N).map(name => ({ name, ch: rnd(40) - 4, adj: rnd(3) - 1 })), games: [g], holes: {} }, o = E.order(r), upto = rnd(o.length + 1), P = () => rnd(N);
+  const r = { nines, cut, start: pick([1, 10]), players: names.slice(0, N).map(name => ({ name, ch: rnd(40) - 4, adj: rnd(3) - 1 })), games: [g], holes: {} }, o = E.order(r), upto = rnd(o.length + 1), P = () => rnd(N);
   o.forEach((h, i) => { if (i >= upto || rnd(15) === 0) return; r.holes[h] = { s: names.slice(0, N).map(() => 2 + rnd(7)), ts: [3 + rnd(3), 3 + rnd(3)], x: { bbb: [P(), P(), -1], wolf: pick([(i + 1) % N, 'lone', 'blind']), hammer: bo() ? [{ by: rnd(2), ok: bo() }] : [], press: { t: rnd(2) }, banker: { bets: [2, 3, 4, 5], dbl: [bo(), bo(), bo(), bo()], back: bo() }, gir: [bo(), bo(), bo(), bo()], greenie: P(), ctp: P(), ld: P(), sandy: [bo(), bo()], barkie: [bo()], chip: [bo()], snake: bo() ? [P()] : [] } }; });
   const t = E.totals(r), v = t[g.unit]; A(v.every(Number.isFinite), k); A(Math.abs(v.reduce((a, b) => a + b, 0)) < 0.03, k + ' ' + v); A(Math.abs(t.$.reduce((a, b) => a + b, 0)) < 1e-6);
   const pay = E.settle(t.$), b = [...t.$]; pay.forEach(x => { b[x.f] += x.a; b[x.t] -= x.a; }); A(b.every(x => Math.abs(x) < 0.005)); A(pay.length < N); A(t.games[0].lines.every(l => l.every(z => !/undefined|NaN/.test(z))), k + JSON.stringify(t.games[0].lines));
+}
+// Started as 18, finished as 9: finished bets stand, the rest are called off.
+{ const cut = (N, g, H, o = {}) => m(N, g, H, { ...o, r: { nines: 'front', cut: true, ...(o.r || {}) } }), nine = f => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map(h => [h, f(h)]));
+  const a = nine(h => h <= 3 ? [4, 5] : [5, 5]); // player 1 is 3 up after three holes
+  eq(m(2, { k: 'nassau', stake: 5 }, a), [10, -10]); eq(cut(2, { k: 'nassau', stake: 5 }, a), [5, -5]);
+  eq(cut(2, { k: 'nassau', stake: 5, press: 'auto' }, a), [10, -10]); // the press from 3 was won too
+  eq(cut(2, { k: 'nassau', stake: 5, press: 'hand' }, { ...a, 9: [6, 5] }, { x: { 9: { press: { t: 1 } } } }), [0, 0]);
+  eq(cut(2, { k: 'stroke', three: true, stake: 5 }, a), [5, -5]);
+  eq(cut(4, { k: 'sixes', stake: 5 }, nine(h => h <= 6 ? [4, 5, 5, 5] : [5, 5, 5, 4])), m(4, { k: 'sixes', stake: 5 }, Object.fromEntries([1, 2, 3, 4, 5, 6].map(h => [h, [4, 5, 5, 5]]))));
+  eq(cut(3, { k: 'two1', rot: true }, nine(h => h <= 6 ? [4, 5, 5] : [5, 4, 5])), [2, -1, -1]);
+  const w = { k: 'wolf', last: true }, W = nine(() => [4, 5, 5, 5]), X = { x: nine(() => ({ wolf: 'lone' })) }; eq(cut(4, w, W, X), m(4, w, W, X)); // hole 9 keeps the Wolf it was played with
 }
 console.log(n + ' worked answers and 6000 random rounds pass');
