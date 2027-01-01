@@ -63,7 +63,8 @@
     const team = h => { const s = H(h).ts || []; return s[0] > 0 && s[1] > 0; };
     const done = h => ob ? team(h) : own(h);
     const played = o.map((h, i) => ({ h, i })).filter(x => done(x.h));
-    return { r, c, o, N, rk, gv, fl, n, H, played, ob, par: h => c.par[h - 1], g: (h, p) => H(h).s[p] };
+    // cut: started as 18 and finished as 9. Bets that were over by then stand, the rest are called off.
+    return { cut: !!r.cut && N === 9, r, c, o, N, rk, gv, fl, n, H, played, ob, par: h => c.par[h - 1], g: (h, p) => H(h).s[p] };
   }
   const nets = (C, g, h, list) => { // scores used by this game on hole h
     const st = list || (G[g.k].f ? C.fl : C.gv);
@@ -87,12 +88,13 @@
     const N = C.N, out = [], seg = (a, b, n) => ({ n, a, b, up: 0, thru: 0 });
     const front = C.o[0] < 10, F = front ? 'Front 9' : 'Back 9', B = front ? 'Back 9' : 'Front 9';
     if (ver === 'nassau' && N === 18) out.push(seg(0, 8, F), seg(9, 17, B), seg(0, 17, 'Total'));
+    else if (ver === 'nassau' && C.cut) out.push(seg(0, 8, F));
     else out.push(seg(0, N - 1, ver === 'stroke' ? 'Total' : 'Match'));
     const at = {}; D.forEach(x => { at[x.i] = x.d; });
     const run = s => { s.up = 0; s.thru = 0; for (let i = s.a; i <= s.b; i++) if (i in at) { s.up += ver === 'stroke' ? at[i] : sg(at[i]); s.thru++; } };
     out.forEach(run);
-    if (ver === 'nassau' && N === 18 && g.press === 'auto') {
-      for (const base of [out[0], out[1]]) {
+    if (ver === 'nassau' && (N === 18 || C.cut) && g.press === 'auto') {
+      for (const base of out.slice(0, N / 9)) {
         let cur = base;
         while (cur) {
           let u = 0, next = null;
@@ -120,7 +122,7 @@
   };
   function contest(C, g, sides, D, ver, id, mny, lines, pay) {
     const B = bets(C, g, D, ver);
-    if (ver === 'nassau' && C.N === 18 && g.press === 'hand') handPresses(C, B, id);
+    if (ver === 'nassau' && (C.N === 18 || C.cut) && g.press === 'hand') handPresses(C, B, id);
     B.out.forEach(s => {
       addTo(mny, pay ? pay(sg(s.up)) : teamPay(sides, C.n, sg(s.up)));
       lines.push([(id === 't' || !id ? '' : nm(C, sides[0]) + ' v ' + nm(C, sides[1]) + ' · ') + s.n, upTxt(C, s, sides, ver)]);
@@ -130,7 +132,7 @@
 
   // ---- Who has the special role on a hole (Wolf, Defender) ----
   function role(C, i, pts, lastPlace) {
-    const n = C.n, reg = Math.floor(C.N / n) * n;
+    const n = C.n, reg = Math.floor((C.cut ? 18 : C.N) / n) * n;
     if (i < reg || !lastPlace) return i % n;
     const m = Math.min(...pts); return pts.indexOf(m);
   }
@@ -280,15 +282,15 @@
       const first = g.solo || 0, pay = s => d => [0, 1, 2].map(p => p === s ? 2 * d : -d);
       const D = s => C.played.map(x => { const v = nets(C, g, x.h), o = [0, 1, 2].filter(p => p !== s); return { i: x.i, d: bb(v, o) - v[s] }; });
       if (g.rot) {
-        const L = C.N / 3;
+        const L = (C.cut ? 18 : C.N) / 3;
         [0, 1, 2].forEach(z => {
-          const s = (first + z) % 3, a = z * L, b = a + L - 1; let up = 0, thru = 0;
+          const s = (first + z) % 3, a = z * L, b = a + L - 1; let up = 0, thru = 0; if (b >= C.N) return;
           D(s).filter(x => x.i >= a && x.i <= b).forEach(x => { up += sg(x.d); thru++; });
           addTo(R.m, pay(s)(sg(up)));
           const o = [0, 1, 2].filter(p => p !== s);
           R.lines.push([`${C.r.players[s].name} alone · holes ${C.o[a]}–${C.o[b]}`, upTxt(C, { a, b, up, thru }, [[s], o])]);
         });
-      } else contest(C, g, [[first], [0, 1, 2].filter(p => p !== first)], D(first), g.ver === 'nassau' && C.N === 18 ? 'nassau' : 'match', 't', R.m, R.lines, pay(first));
+      } else contest(C, g, [[first], [0, 1, 2].filter(p => p !== first)], D(first), g.ver === 'nassau' && (C.N === 18 || C.cut) ? 'nassau' : 'match', 't', R.m, R.lines, pay(first));
     },
     banker(C, g, R) { // amounts are real money, so the stake is not applied again
       R.direct = true; R.role = {}; let bk = 0;
@@ -345,7 +347,7 @@
     sixes(C, g, R) {
       const f = g.sides || 0;
       [0, 1, 2].forEach(z => {
-        const S = PART[(f + z) % 3], a = z * 6, b = a + 5; let up = 0, thru = 0;
+        const S = PART[(f + z) % 3], a = z * 6, b = a + 5; let up = 0, thru = 0; if (b >= C.N) return;
         C.played.filter(x => x.i >= a && x.i <= b).forEach(x => { const v = nets(C, g, x.h); up += sg(bb(v, S[1]) - bb(v, S[0])); thru++; });
         addTo(R.m, teamPay(S, 4, sg(up)));
         R.lines.push([`Holes ${C.o[a]}–${C.o[b]}`, thru ? upTxt(C, { a, b, up, thru }, S) : `${nm(C, S[0])} v ${nm(C, S[1])}`]);

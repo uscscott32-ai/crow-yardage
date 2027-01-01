@@ -1,7 +1,7 @@
 // Side Action screens. Scoring lives in engine.js, rules text in rules.js.
 (function () {
   'use strict';
-  const VER = '2026-12-29b', E = ENGINE, G = E.G, $ = id => document.getElementById(id), app = $('app');
+  const VER = '2027-01-01a', E = ENGINE, G = E.G, $ = id => document.getElementById(id), app = $('app');
   const ld = (k, d) => { try { const v = localStorage.getItem('sa_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const sv = (k, v) => { try { localStorage.setItem('sa_' + k, JSON.stringify(v)); } catch (e) { toast('This phone is out of storage'); } };
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -24,7 +24,7 @@
   const SLBL = { nassau: 'Stake for each bet', skins: 'Each skin', bbb: 'Each point', hammer: 'Each hole', nines: 'Each point', split6: 'Each point', wolf3: 'Each point', wolf: 'Each point', defender: 'Each point', highlow: 'Each point', lowtotal: 'Each point', vegas: 'Each point', umbrella: 'Each point', sixes: 'Each six holes', acey: 'Ace', banker: 'Smallest bet', rabbit: 'Each nine', snake: 'Paid to each player' };
   const YN = [[false, 'Off'], [true, 'On']];
   function opts(g) { // [field, label, choices] shown on a game's setup screen
-    const n = R.players.length, a = [], full = R.nines === '18';
+    const n = R.players.length, a = [], full = R.nines === '18' || R.cut;
     const ver = [['match', 'Match'], ...(full ? [['nassau', 'Nassau']] : [])];
     if (G[g.k].V) a.push(['ver', 'Score it as', [...ver, ['stroke', 'Stroke play']]]);
     if (g.k === 'stroke' && full) a.push(['three', 'Bets', [[false, 'Total only'], [true, 'Front, back, total']]]);
@@ -54,7 +54,7 @@
     Object.assign(g, cfg[k] || {});
     if (k === 'ld') g.holes = g.holes.filter(h => E.order(R).includes(h)); if (g.solo >= R.players.length) g.solo = 0;
     opts(g).forEach(([f, , c]) => { if (g[f] === undefined) g[f] = DEF[f]; if (!c.some(x => x[0] === g[f])) g[f] = c[0][0]; });
-    if (R.nines !== '18') { if (g.ver === 'nassau') g.ver = 'match'; g.press = 'off'; }
+    if (R.nines !== '18' && !R.cut) { if (g.ver === 'nassau') g.ver = 'match'; g.press = 'off'; }
     return g;
   }
   const teamsGame = g => R.players.length === 4 && (G[g.k].T || ((g.k === 'match' || g.k === 'nassau') && g.teams) || g.k === 'sixes');
@@ -122,9 +122,9 @@
         (ob ? `<div class="m ct">${NAME(ob.k)} has one score per team, so games that need your own score are off.</div>` : '') + foot(go(picked.length ? (R.on ? 'Back to the round' : 'Start the round') : 'Pick a game', A('play') + (picked.length ? '' : ' disabled')));
     },
     random() {
-      const n = V.n, g = V.g && RG[V.g], fromSetup = V.setup, live = R && !fromSetup, ks = pool(n, fromSetup ? R.nines : '18');
+      const n = V.n, g = V.g && RG[V.g], fromSetup = V.setup, live = R && !fromSetup, nines = fromSetup ? R.nines : V.h, ks = pool(n, nines);
       let h = hd(fromSetup ? 'Games' : 'Home', 'Random game');
-      h += fromSetup ? `<div class="m ct">${n} players${R.nines === '18' ? '' : ', 9 holes'} · ${ks.length} games in the draw</div>` : sec('How many players?') + seg([[2, '2'], [3, '3'], [4, '4']], 'n', n, 'rn') + `<div class="m ct">${ks.length} games in the draw</div>`;
+      h += fromSetup ? `<div class="m ct">${n} players${R.nines === '18' ? '' : ', 9 holes'} · ${ks.length} games in the draw</div>` : sec('Players and holes') + seg([[2, '2'], [3, '3'], [4, '4']], 'n', n, 'rn') + seg([['18', '18 holes'], ['front', 'Front 9'], ['back', 'Back 9']], 'h', V.h, 'rh') + `<div class="m ct">${ks.length} games in the draw</div>`;
       h += `<div class="c p ct" style="min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:4px"><div class="big" id="rg" style="font-size:30px">${g ? NAME(g.k) : 'Ready?'}</div><div class="m" id="rt">${g ? TAG[g.k] : 'Tap the button and the app picks one.'}</div></div>`;
       if (g) h += `<div class="c p" id="rd">${esc(g.how)}</div><button class="g ct" id="rl" style="min-height:44px" ${A('rule', g.k)}>Full rules</button>`;
       if (g && fromSetup && R.games.some(x => !G[x.k].S)) h += '<div class="m ct">Playing this replaces the games you picked. Side bets stay.</div>';
@@ -208,6 +208,7 @@
     final() { // before saving
       const t = E.totals(R), d = E.settle(t.$), k = E.playedHoles(R).length, miss = E.order(R).length - k, nd = t.games.map(g => g.need.length ? `${NAME(g.k)}: ${g.need[0][1]} is missing on ${g.need.map(z => z[0]).join(', ')}` : '').filter(Boolean);
       let h = hd('Round', 'Final', `<button ${A('share')}>Share</button>`);
+      h += nineCard();
       if (miss) h += `<div class="c p o">${miss} ${miss === 1 ? 'hole has' : 'holes have'} no full score and ${miss === 1 ? 'is' : 'are'} not counted.</div>`;
       nd.forEach(z => { h += `<div class="c p o">${esc(z)}</div>`; });
       h += board(R, t, '') + (d.length ? sec('Who owes whom') + `<div class="c">${d.map(z => L(T(`${esc(R.players[z.f].name)} pays ${esc(R.players[z.t].name)}`), `<span class="n">${usd(z.a)}</span>`)).join('')}</div>` : '') + details(R, t) + sec('Scores') + card(R, true);
@@ -278,7 +279,23 @@
   // ---- Actions ----
   const nav = (v, keep) => { if (!keep) back.push(V); V = v; tmp = {}; draw(true); };
   const recalc = () => R.players.forEach(p => { p.ch = E.courseHcp(p.idx || 0, p.tee, E.course(R), R.nines !== '18'); });
-  const trim = () => { const n = R.players.length; R.games = R.games.filter(g => E.fits(g.k, n, R.nines)).map(g => { const q = newGame(g.k); return Object.assign(q, g, { sides: g.sides || 0, solo: g.solo < n ? g.solo : 0 }, R.nines !== '18' ? { press: 'off', ver: g.ver === 'nassau' ? 'match' : g.ver } : {}, g.holes ? { holes: g.holes.filter(h => E.order(R).includes(h)) } : {}); }); };
+  const trim = () => { const n = R.players.length; R.games = R.games.filter(g => E.fits(g.k, n, R.cut ? '18' : R.nines)).map(g => { const q = newGame(g.k); return Object.assign(q, g, { sides: g.sides || 0, solo: g.solo < n ? g.solo : 0 }, R.nines !== '18' && !R.cut ? { press: 'off', ver: g.ver === 'nassau' ? 'match' : g.ver } : {}, g.holes ? { holes: g.holes.filter(h => E.order(R).includes(h)) } : {}); }); };
+  // An 18 that stops after its first nine can be settled as 9 holes, and back again until it is saved.
+  const firstNine = () => R.nines === '18' ? E.order(R).slice(0, 9) : E.order(R);
+  const canCut = () => { if (R.nines !== '18') return false; const k = E.playedHoles(R); return k.length < 18 && firstNine().every(h => k.includes(h)); };
+  const repick = () => firstNine().forEach(h => { const H = R.holes[h]; ((H || {}).pk || []).forEach((on, p) => { if (on) H.s[p] = E.pickup(R, h, p); }); });
+  function nineCard() {
+    const o = firstNine(), f = o[0] === 1, N = f ? 'front 9' : 'back 9', M = f ? 'back 9' : 'front 9'; if (!R.cut && !canCut()) return '';
+    const on = R.cut, six = `holes ${o[0]} to ${o[5]} ${on ? 'pay' : 'will pay'}. Holes ${o[6]} to ${o[8]} are called off.`, notes = [];
+    R.games.forEach(g => {
+      if ((g.k === 'nassau' || g.ver === 'nassau') && !g.rot) notes.push(`${NAME(g.k)}: the ${N} bet${g.press && g.press !== 'off' ? ' and its presses' : ''} ${on ? 'pays' : 'will pay'}. The ${M} and total are called off.`);
+      if (g.k === 'stroke' && g.three) notes.push(`${NAME(g.k)}: the ${N} bet ${on ? 'pays' : 'will pay'} once. The ${M} and total are called off.`);
+      if (g.k === 'sixes' || (g.k === 'two1' && g.rot)) notes.push(`${NAME(g.k)}: ${six}`);
+    });
+    const extra = Object.keys(R.holes).map(Number).filter(h => !o.includes(h) && ((R.holes[h].s || []).some(v => v > 0) || (R.holes[h].ts || []).some(v => v > 0)));
+    if (extra.length) notes.push(`Scores on ${extra.length > 1 ? 'holes' : 'hole'} ${extra.join(', ')} ${on ? 'do' : 'will'} not count.`.replace(/do not count/, extra.length > 1 ? 'do not count' : 'does not count'));
+    return `<div class="c p"><div class="t">${on ? 'Finished as 9 holes' : `Stopping after the ${N}?`}</div><div class="m">${on ? 'Strokes are for 9 holes.' : 'Finish as 9 holes to use 9-hole strokes. If you do nothing, it stays an 18.'}</div>${notes.map(z => `<div class="m" style="margin-top:6px">${esc(z)}</div>`).join('')}<div style="margin-top:10px">${on ? go('Change back to 18', A('uncut'), 's') : go('Finish as 9 holes', A('cut'))}</div></div>`;
+  }
   const hx = () => { const H = R.holes[R.cur] = R.holes[R.cur] || {}; H.x = H.x || {}; return H; };
   const num = t => { const s = String(t).trim().replace(',', '.'), v = parseFloat(s.replace('+', '')); return Number.isFinite(v) && v <= 54 && v >= -10 ? (s[0] === '+' ? -v : v) : null; };
   const syncRoster = p => { let q = roster.find(z => z.id === p.id); if (!q) { q = { id: p.id }; roster.push(q); } q.n = p.name; q.i = p.idx; q.t = p.tee; q.u = Date.now(); delete q.x; if (!me) me = p.id; };
@@ -330,10 +347,11 @@
       saveR(); nav({ s: 'games' }); if (k) toast(`${NAME(k)} does not fit this group. Pick another.`);
     },
     filter(v) { const n = R.players.length, a = ['all', 'own']; if (n === 4) a.push('team'); a.push('side'); tmp.f = a[+v.split('|')[1]]; draw(); },
-    random(v) { nav(v ? { s: 'random', n: R.players.length, setup: 1 } : { s: 'random', n: ld('rn', 4) }); },
+    random(v) { nav(v ? { s: 'random', n: R.players.length, setup: 1 } : { s: 'random', n: ld('rn', 4), h: ld('rh', '18') }); },
+    rh(v) { V.h = ['18', 'front', 'back'][+v.split('|')[1]]; V.g = null; sv('rh', V.h); draw(); },
     rn(v) { V.n = [2, 3, 4][+v.split('|')[1]]; V.g = null; sv('rn', V.n); draw(); },
     spin() {
-      if (spin) return; const ks = pool(V.n, V.setup ? R.nines : '18'); const k = ks[rand(ks.length)], at = V; ['rd', 'rl'].forEach(z => { if ($(z)) $(z).style.visibility = 'hidden'; });
+      if (spin) return; const ks = pool(V.n, V.setup ? R.nines : V.h); const k = ks[rand(ks.length)], at = V; ['rd', 'rl'].forEach(z => { if ($(z)) $(z).style.visibility = 'hidden'; });
       const end = () => { clearInterval(spin); spin = 0; if (V !== at) return; V.g = k; draw(); };
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return end();
       let i = 0; $('rt').textContent = 'Picking…'; spin = setInterval(() => { if (V !== at || ++i > 11) return end(); $('rg').textContent = NAME(ks[rand(ks.length)]); }, 90);
@@ -341,7 +359,7 @@
     userand() {
       if (spin) return; const k = V.g;
       if (V.setup) { R.games = R.games.filter(g => G[g.k].S && !(G[k].B && G[g.k].own)); R.games.unshift(newGame(k)); saveR(); back = []; return nav({ s: 'cfg', k }, 1); }
-      const n = V.n; ACT.start();
+      const n = V.n, w = V.h; ACT.start(); R.nines = w; R.start = w === 'back' ? 10 : 1; recalc();
       R.games = []; R.want = k; R.wantN = n; saveR(); draw(true);
     },
     pick(k) {
@@ -377,6 +395,14 @@
       if (i === o.length - 1) return nav({ s: 'final' }); R.cur = o[i + 1]; saveR(); nav({ s: 'hole' }, 1);
     },
     finish() { nav({ s: 'final' }); },
+    cut() {
+      if (!canCut()) return; const o = firstNine(); R.was = { start: R.start, cur: R.cur, adj: R.players.map(p => p.adj || 0) };
+      R.nines = o[0] === 1 ? 'front' : 'back'; R.start = o[0]; R.cut = true; if (!o.includes(R.cur)) R.cur = o[8];
+      R.players.forEach(p => { p.adj = Math.sign(p.adj || 0) * Math.round(Math.abs(p.adj || 0) / 2); }); recalc(); repick(); saveR(); draw(true);
+    },
+    uncut() {
+      const w = R.was; if (!R.cut || !w) return; R.nines = '18'; R.start = w.start; R.cur = w.cur; R.players.forEach((p, i) => { p.adj = w.adj[i] || 0; }); delete R.cut; delete R.was; recalc(); repick(); saveR(); draw(true);
+    },
     save(how) {
       if (!E.playedHoles(R).length) return toast('No scores to save yet');
       const t = E.totals(R), r = { ...R, on: false, t1: Date.now(), u: Date.now(), total: { $: t.$, pt: t.pt }, debts: E.settle(t.$).map(d => ({ f: R.players[d.f].id, t: R.players[d.t].id, a: d.a, paid: how === 'paid' })) };
